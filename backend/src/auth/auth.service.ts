@@ -11,7 +11,7 @@ import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { JwtPayload } from './strategies/jwt.strategy';
+import { JwtPayload } from '../common/interfaces/jwt-payload.interface';
 
 const BCRYPT_SALT_ROUNDS = 10;
 

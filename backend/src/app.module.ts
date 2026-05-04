@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { User } from './users/entities/user.entity';
+import { ActivitiesModule } from './activities/activities.module';
+import { Activity } from './activities/entities/activity.entity';
 
 @Module({
   imports: [
@@ -17,7 +19,7 @@ import { User } from './users/entities/user.entity';
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
         url: configService.getOrThrow<string>('DATABASE_URL'),
-        entities: [User],
+        entities: [User, Activity],
         // synchronize: true solo en desarrollo (en producción usar migraciones)
         synchronize: configService.get('NODE_ENV') !== 'production',
         ssl: {
@@ -28,6 +30,7 @@ import { User } from './users/entities/user.entity';
     }),
 
     AuthModule,
+    ActivitiesModule,
   ],
 })
 export class AppModule {}

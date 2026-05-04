@@ -3,11 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UsersService } from '../../users/users.service';
-
-export interface JwtPayload {
-  sub: string; // userId
-  email: string;
-}
+import { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -25,9 +21,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   // Passport llama este método solo si el token es válido y no expiró
   async validate(payload: JwtPayload) {
     const user = await this.usersService.findById(payload.sub);
-    if (!user) {
-      throw new UnauthorizedException('Usuario no encontrado');
-    }
-    return user;
+    if (!user) throw new UnauthorizedException('Usuario no encontrado');
+    return payload;
   }
 }
