@@ -2,11 +2,13 @@ import api from './axios';
 import { LoginPayload, RegisterPayload, AuthResponse } from '../types/auth.types';
 
 
-// Llama a http://localhost:3000/api/auth/login
-// Manda { email, password }
-// Regresa { message, accessToken, refreshToken }
+
+
 export const loginApi = async (data: LoginPayload): Promise<AuthResponse> => {
+  //data tipo de dato que mandamos
+  //primise tipo de dato de respuesta
   const response = await api.post<AuthResponse>('/auth/login', data);
+  
   return response.data;
 };
 

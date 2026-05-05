@@ -2,11 +2,13 @@ import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet, Alert } fro
 import { useState } from 'react';
 import { loginApi } from '../../api/auth';
 import { useAuthStore } from '../../store/authStore';
+import { Ionicons } from '@expo/vector-icons';
 
 
 export default function LoginScreen({ navigation }: any) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPasswd, setShowPasswd] = useState(false);
     const [keepSession, setKeepSession] = useState(false);
     const [loading, setLoading] = useState(false);
 
@@ -47,13 +49,25 @@ export default function LoginScreen({ navigation }: any) {
                 />
 
                 <Text style={styles.label}>Contraseña</Text>
-                <TextInput
-                    style={styles.input}
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                />
+                <View style={{ position: 'relative' }}>
+                    <TextInput
+                        style={styles.input}
+                        value={password}
+                        onChangeText={setPassword}
+                        secureTextEntry={!showPasswd}
+                    />
 
+                    <TouchableOpacity
+                        onPress={() => setShowPasswd(!showPasswd)}
+                        style={{ position: 'absolute', right: 10, top: 12 }}
+                    >
+                        <Ionicons
+                            name={showPasswd ? 'eye-off' : 'eye'}
+                            size={20}
+                            color="#888"
+                        />
+                    </TouchableOpacity>
+                </View>
                 <TouchableOpacity
                     style={styles.checkRow}
                     onPress={() => setKeepSession(!keepSession)}
