@@ -1,0 +1,13 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "plugins": [
+      {
+        "plugin": "react-native-dotenv",
+        "moduleName": "@env",
+        "path": ".env"
+      }
+    ]
+  }
+}
