@@ -45,6 +45,19 @@ export class User {
   @Column({ name: 'rewards_enabled', default: true })
   rewardsEnabled!: boolean;
 
+  // Se utilizan estos si no se configura el pomodoro en la actividad
+  @Column({ name: 'pomodoro_work_minutes', default: 25 })
+  pomodoroWorkMinutes!: number;
+
+  @Column({ name: 'pomodoro_short_break', default: 5 })
+  pomodoroShortBreak!: number;
+
+  @Column({ name: 'pomodoro_long_break', default: 15 })
+  pomodoroLongBreak!: number;
+
+  @Column({ name: 'pomodoro_cycles', default: 4 })
+  pomodoroCycles!: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

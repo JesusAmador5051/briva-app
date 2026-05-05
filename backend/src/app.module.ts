@@ -5,6 +5,8 @@ import { AuthModule } from './auth/auth.module';
 import { User } from './users/entities/user.entity';
 import { ActivitiesModule } from './activities/activities.module';
 import { Activity } from './activities/entities/activity.entity';
+import { AppConfigModule } from './config/config.module';
+import { BlockedApp } from './config/entities/blocked-app.entity';
 
 @Module({
   imports: [
@@ -19,7 +21,7 @@ import { Activity } from './activities/entities/activity.entity';
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
         url: configService.getOrThrow<string>('DATABASE_URL'),
-        entities: [User, Activity],
+        entities: [User, Activity, BlockedApp],
         // synchronize: true solo en desarrollo (en producción usar migraciones)
         synchronize: configService.get('NODE_ENV') !== 'production',
         ssl: {
@@ -31,6 +33,7 @@ import { Activity } from './activities/entities/activity.entity';
 
     AuthModule,
     ActivitiesModule,
+    AppConfigModule,
   ],
 })
 export class AppModule {}
