@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 
 export default function LoginScreen({ navigation }: any) {
+    const [error, setError] = useState<string | null>(null);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPasswd, setShowPasswd] = useState(false);
@@ -16,7 +17,7 @@ export default function LoginScreen({ navigation }: any) {
 
     const handleLogin = async () => {
         if (!email || !password) {
-            Alert.alert('Error', 'Por favor completa todos los campos');
+            setError( 'Por favor completa todos los campos')
             return;
         }
         try {
@@ -24,7 +25,8 @@ export default function LoginScreen({ navigation }: any) {
             const response = await loginApi({ email, password });
             await setTokens(response);
         } catch (error: any) {
-            Alert.alert('Error', error?.response?.data?.message || 'Credenciales incorrectas');
+            //error?.response?.data?.message || 
+            setError('Correo o contraseña incorrectos, verifica tus datos e intenta de nuevo');
         } finally {
             setLoading(false);
         }
@@ -39,11 +41,35 @@ export default function LoginScreen({ navigation }: any) {
             <Text style={styles.subtitle}>Organiza tus metas y tareas</Text>
 
             <View style={styles.card}>
+
+                
+
+                {error && (
+                    <View style={styles.errorBox}>
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                            <Image
+                                source={require('../../../assets/war.png')} // 👈 usa PNG aquí
+                                style={{ width: 20, height: 20, marginRight: 8 }}
+                                resizeMode="contain"
+                            />
+
+                            <Text style={styles.errorText} numberOfLines={3}>
+                                {error}
+                            </Text>
+
+                        </View>
+                    </View>
+                )}
+
                 <Text style={styles.label}>Correo Electrónico</Text>
                 <TextInput
-                    style={styles.input}
+                    style={[styles.input, error && styles.inputError]}
                     value={email}
-                    onChangeText={setEmail}
+                    onChangeText={(text) => {
+                        setEmail(text);
+                        setError(null)
+                    }}
+
                     keyboardType="email-address"
                     autoCapitalize="none"
                 />
@@ -51,9 +77,12 @@ export default function LoginScreen({ navigation }: any) {
                 <Text style={styles.label}>Contraseña</Text>
                 <View style={{ position: 'relative' }}>
                     <TextInput
-                        style={styles.input}
+                        style={[styles.input, error && styles.inputError]}
                         value={password}
-                        onChangeText={setPassword}
+                        onChangeText={(text) => {
+                            setPassword(text),
+                                setError(null);
+                        }}
                         secureTextEntry={!showPasswd}
                     />
 
@@ -205,4 +234,26 @@ const styles = StyleSheet.create({
         marginTop: -150,
         marginRight: 290,
     },
+    errorBox: {
+        width: '100%',
+        backgroundColor: '#FEF2F2',
+        borderColor: '#FF9E85',
+        borderWidth: 1,
+        borderRadius: 10,
+        padding: 12,
+        marginBottom: 16,
+    },
+
+    errorText: {
+        color: '#C95E02',
+        fontSize: 13,
+        fontWeight: '500',
+        flex: 1,           
+        flexWrap: 'wrap',  
+    },
+
+    inputError: {
+        borderColor: '#FF9E85',
+        backgroundColor: '#FEF2F2',
+    }
 });
