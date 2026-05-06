@@ -68,6 +68,8 @@ export default function LoginScreen({ navigation }: any) {
                         />
                     </TouchableOpacity>
                 </View>
+
+
                 <TouchableOpacity
                     style={styles.checkRow}
                     onPress={() => setKeepSession(!keepSession)}
@@ -75,6 +77,7 @@ export default function LoginScreen({ navigation }: any) {
                     <View style={[styles.checkbox, keepSession && styles.checkboxActive]} />
                     <Text style={styles.checkLabel}>Mantener sesión iniciada</Text>
                 </TouchableOpacity>
+
 
                 <TouchableOpacity
                     style={[styles.button, loading && { opacity: 0.7 }]}
@@ -84,10 +87,6 @@ export default function LoginScreen({ navigation }: any) {
                     <Text style={styles.buttonText}>{loading ? 'Entrando...' : 'Entrar'}</Text>
                 </TouchableOpacity>
 
-                <Text style={styles.linkText}>
-                    ¿Qué sucede,{' '}
-                    <Text style={styles.link}>olvidaste tu contraseña?</Text>
-                </Text>
 
                 <Text style={styles.linkText}>
                     ¿No tienes cuenta?{' '}
