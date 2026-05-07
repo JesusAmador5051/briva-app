@@ -11,6 +11,7 @@ import { ConfigService } from './config.service';
 import { UpdateConfigDto } from './dto/update-config.dto';
 import { UpdateRoutineModeDto } from './dto/update-routine-mode.dto';
 import { ClearBlockedAppsDto } from './dto/blocked-app.dto';
+import { User } from '../users/entities/user.entity';
 
 @ApiTags('config')
 @ApiBearerAuth()
@@ -26,8 +27,8 @@ export class ConfigController {
     status: 200,
     description: 'Configuración obtenida correctamente',
   })
-  getConfig(@CurrentUser('sub') userId: string) {
-    return this.configService.getConfig(userId);
+  getConfig(@CurrentUser() user: User) {
+    return this.configService.getConfig(user.id);
   }
 
   // PUT /config
@@ -37,11 +38,8 @@ export class ConfigController {
     status: 200,
     description: 'Configuración actualizada correctamente',
   })
-  updateConfig(
-    @CurrentUser('sub') userId: string,
-    @Body() dto: UpdateConfigDto,
-  ) {
-    return this.configService.updateConfig(userId, dto);
+  updateConfig(@CurrentUser() user: User, @Body() dto: UpdateConfigDto) {
+    return this.configService.updateConfig(user.id, dto);
   }
 
   // GET /config/modo-rutina
@@ -51,8 +49,8 @@ export class ConfigController {
     status: 200,
     description: 'Modo de rutina obtenido correctamente',
   })
-  getRoutineMode(@CurrentUser('sub') userId: string) {
-    return this.configService.getRoutineMode(userId);
+  getRoutineMode(@CurrentUser() user: User) {
+    return this.configService.getRoutineMode(user.id);
   }
 
   // PUT /config/modo-rutina
@@ -64,10 +62,10 @@ export class ConfigController {
     description: 'Modo de rutina actualizado correctamente',
   })
   updateRoutineMode(
-    @CurrentUser('sub') userId: string,
+    @CurrentUser() user: User,
     @Body() dto: UpdateRoutineModeDto,
   ) {
-    return this.configService.updateRoutineMode(userId, dto);
+    return this.configService.updateRoutineMode(user.id, dto);
   }
 
   // GET /config/bloqueo
@@ -77,8 +75,8 @@ export class ConfigController {
     status: 200,
     description: 'Lista de apps bloqueadas obtenida correctamente',
   })
-  getBlockedApps(@CurrentUser('sub') userId: string) {
-    return this.configService.getBlockedApps(userId);
+  getBlockedApps(@CurrentUser() user: User) {
+    return this.configService.getBlockedApps(user.id);
   }
 
   // PUT /config/bloqueo
@@ -90,9 +88,9 @@ export class ConfigController {
     description: 'Apps bloqueadas actualizadas correctamente',
   })
   updateBlockedApps(
-    @CurrentUser('sub') userId: string,
+    @CurrentUser() user: User,
     @Body() dto: ClearBlockedAppsDto,
   ) {
-    return this.configService.updateBlockedApps(userId, dto.apps);
+    return this.configService.updateBlockedApps(user.id, dto.apps);
   }
 }

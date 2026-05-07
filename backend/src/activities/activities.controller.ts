@@ -24,6 +24,7 @@ import { ActivitiesService } from './activities.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { QueryActivityDto } from './dto/query-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
+import { User } from '../users/entities/user.entity';
 
 @ApiTags('Actividades')
 @ApiBearerAuth()
@@ -41,30 +42,24 @@ export class ActivitiesController {
     status: 409,
     description: 'Conflicto de horario con otra actividad existente',
   })
-  create(@CurrentUser('sub') userId: string, @Body() dto: CreateActivityDto) {
-    return this.activitiesService.create(userId, dto);
+  create(@CurrentUser() user: User, @Body() dto: CreateActivityDto) {
+    return this.activitiesService.create(user.id, dto);
   }
 
   // GET /actividades
   // Lista por día (default hoy), rango o filtros opcionales
   @Get()
   @ApiOperation({ summary: 'Listar actividades' })
-  findAll(
-    @CurrentUser('sub') userId: string,
-    @Query() query: QueryActivityDto,
-  ) {
-    return this.activitiesService.findAll(userId, query);
+  findAll(@CurrentUser() user: User, @Query() query: QueryActivityDto) {
+    return this.activitiesService.findAll(user.id, query);
   }
 
   // GET /actividades/:id
   @Get(':id')
   @ApiOperation({ summary: 'Obtener actividad por ID' })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
-  findOne(
-    @CurrentUser('sub') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    return this.activitiesService.findOne(userId, id);
+  findOne(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
+    return this.activitiesService.findOne(user.id, id);
   }
 
   // PATCH /actividades/:id
@@ -80,11 +75,11 @@ export class ActivitiesController {
     description: 'Conflicto de horario con otra actividad existente',
   })
   update(
-    @CurrentUser('sub') userId: string,
+    @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateActivityDto,
   ) {
-    return this.activitiesService.update(userId, id, dto);
+    return this.activitiesService.update(user.id, id, dto);
   }
 
   // DELETE /actividades/:id
@@ -92,10 +87,7 @@ export class ActivitiesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Eliminar actividad' })
   @ApiResponse({ status: 204, description: 'Actividad eliminada' })
-  remove(
-    @CurrentUser('sub') userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    return this.activitiesService.remove(userId, id);
+  remove(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
+    return this.activitiesService.remove(user.id, id);
   }
 }
