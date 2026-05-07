@@ -11,55 +11,53 @@ import { Ionicons } from '@expo/vector-icons';
 
 
 export default function RegisterScreen({ navigation }: any) {
+
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
   const [showPasswd, setShowPasswd] = useState(false);
-  const [keepSession, setKeepSession] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [error, setError] = useState<String | null>(null);
+  const [passwordError, setPasswordError] = useState(false);
+
   const setTokens = useAuthStore((state) => state.setTokens);
-  const scrollRef = useRef<ScrollView>(null);
+
 
   const handleRegister = async () => {
-    // — Paso 1: Validación local (nunca vas al API con datos sucios)
+
     if (!name || !email || !password || !confirmPassword) {
-      Alert.alert('Error', 'Por favor completa todos los campos');
+      setError('Por favor completa todos los campos');
       return;
     }
 
     if (password !== confirmPassword) {
-      Alert.alert('Error', 'Las contraseñas no coinciden');
+      setError('Las contraseñas no coinciden');
+      setPasswordError(true); 
       return;
     }
 
-    // — Paso 2: Armas el payload que pide RegisterPayload
     const payload = { name, email, password, confirmPassword };
 
     try {
       setLoading(true);
-
-      // — Paso 3: Llamas al API (lanza excepción si falla)
       const response = await registerApi(payload);
-
-      // — Paso 4: Guardas los tokens (setTokens viene del store)
       await setTokens(response);
-
-      // — Paso 5: Navegas (el store ya marca isAuthenticated: true)
-      navigation.navigate('Home'); // ajusta al nombre de tu ruta
+      navigation.navigate('Login');
 
     } catch (error: any) {
-      // — Paso 6: Manejas el error del servidor
-      const message =
-        error.response?.data?.message || 'Error al registrarse, intenta de nuevo';
+
+      const message = error.response?.data?.message || 'Error al registrarse, intenta de nuevo';
       Alert.alert('Error', message);
 
     } finally {
-      // — Siempre: apagas el loading, haya éxito o error
       setLoading(false);
     }
   };
+
+
   return (
     <KeyboardAwareScrollView
       enableOnAndroid
@@ -70,7 +68,7 @@ export default function RegisterScreen({ navigation }: any) {
         flexGrow: 1,
         justifyContent: 'space-between',
       }}
-      overScrollMode="never"    // 👈 Android (quita el “glow” y arrastre extra)
+      overScrollMode="never"
 
     >
       <View style={styles.container}>
@@ -80,52 +78,87 @@ export default function RegisterScreen({ navigation }: any) {
         </Text>
         <Text style={styles.subtitle}>Completa los campos para registrarte</Text>
 
+
+
+
         <View style={styles.card}>
 
-          <Text style={styles.label}>Nombre completo</Text>
-          <TextInput
-            style={styles.input}
-            value={name}
-            onChangeText={setName}
-            keyboardType="default"
-            autoCapitalize="none"
-          />
-          <Text style={styles.label}>Correo Electrónico</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
 
-          <Text style={styles.label}>Contraseña</Text>
-          <View style={{ position: 'relative' }}>
+          {error && (
+            <View style={styles.errorBox}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                <Image
+                  source={require('../../../assets/war.png')}
+                  style={{ width: 20, height: 20, marginRight: 8 }}
+                  resizeMode="contain"
+                />
+                <Text style={styles.errorText} numberOfLines={3}>
+                  {error}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          <Text style={styles.label}>Nombre completo</Text>
+
+          <View style={[styles.inputWrapper, !!error && !passwordError && styles.inputWrapperError]}>
             <TextInput
               style={styles.input}
+              value={name}
+              onChangeText={(text) => {
+                setName(text);
+                setError(null);
+              }}
+              keyboardType="default"
+              autoCapitalize="none"
+            />
+          </View>
+
+          <Text style={styles.label}>Correo Electrónico</Text>
+          <View style={[styles.inputWrapper, !!error && !passwordError && styles.inputWrapperError]}>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                setError(null)
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+          </View>
+
+          <Text style={styles.label}>Contraseña</Text>
+          <View style={[styles.inputWrapper, (!!error || passwordError) && styles.inputWrapperError]}>
+            <TextInput
+              style={styles.input}        // <- tiene flex: 1, empuja el ícono a la derecha
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(texto) => {
+                setPassword(texto);
+                setError(null);
+                setPasswordError(false);
+              }}
               secureTextEntry={!showPasswd}
             />
             <TouchableOpacity
               onPress={() => setShowPasswd(!showPasswd)}
-              style={{ position: 'absolute', right: 10, top: 12 }}
+              style={{ paddingRight: 12 }}
             >
-              <Ionicons
-                name={showPasswd ? 'eye-off' : 'eye'}
-                size={20}
-                color="#888"
-              />
+              <Ionicons name={showPasswd ? 'eye-off' : 'eye'} size={20} color="#888" />
             </TouchableOpacity>
           </View>
+
           <Text style={styles.label}>Confirmar contraseña</Text>
-          <View style={{ position: 'relative' }}>
+          <View style={[styles.inputWrapper, (!!error || passwordError) && styles.inputWrapperError]}>
             <TextInput
               style={styles.input}
               value={confirmPassword}
-              onChangeText={setConfirmPassword}
+              onChangeText={(text) => {
+                setConfirmPassword(text);
+                setError(null);
+                setPasswordError(false);
+              }}
               secureTextEntry={true}
-              
             />
           </View>
 
@@ -165,7 +198,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     alignItems: 'center',
-    justifyContent:'space-between',
+    justifyContent: 'space-between',
     paddingTop: 120,
     paddingHorizontal: 24,
   },
@@ -200,13 +233,27 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 6,
     fontSize: 13,
-  },
-  input: {
+  }
+  ,
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: '#ddd',
     borderRadius: 8,
-    padding: 10,
     marginBottom: 16,
+    backgroundColor: '#fff',
+  },
+  inputWrapperError: {
+    borderColor: '#FF9E85',
+    backgroundColor: '#FEF2F2',
+  },
+  input: {
+    flex: 1,
+    paddingLeft: 14,
+    paddingRight: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
     fontSize: 14,
     color: '#333',
   },
@@ -259,5 +306,21 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginRight: 0,
     alignSelf: 'flex-start',
+  },
+  errorBox: {
+    width: '100%',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FF9E85',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: '#C95E02',
+    fontSize: 13,
+    fontWeight: '500',
+    flex: 1,
+    flexWrap: 'wrap',
   },
 });

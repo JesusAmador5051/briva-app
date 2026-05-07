@@ -1,9 +1,8 @@
-import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet } from 'react-native';
 import { useState } from 'react';
 import { loginApi } from '../../api/auth';
 import { useAuthStore } from '../../store/authStore';
 import { Ionicons } from '@expo/vector-icons';
-
 
 export default function LoginScreen({ navigation }: any) {
     const [error, setError] = useState<string | null>(null);
@@ -17,15 +16,14 @@ export default function LoginScreen({ navigation }: any) {
 
     const handleLogin = async () => {
         if (!email || !password) {
-            setError( 'Por favor completa todos los campos')
+            setError('Por favor completa todos los campos')
             return;
         }
         try {
             setLoading(true);
             const response = await loginApi({ email, password });
-            await setTokens(response);
+            await setTokens(response, keepSession);
         } catch (error: any) {
-            //error?.response?.data?.message || 
             setError('Correo o contraseña incorrectos, verifica tus datos e intenta de nuevo');
         } finally {
             setLoading(false);
@@ -41,54 +39,49 @@ export default function LoginScreen({ navigation }: any) {
             <Text style={styles.subtitle}>Organiza tus metas y tareas</Text>
 
             <View style={styles.card}>
-
-                
-
                 {error && (
                     <View style={styles.errorBox}>
                         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                             <Image
-                                source={require('../../../assets/war.png')} // 👈 usa PNG aquí
+                                source={require('../../../assets/war.png')}
                                 style={{ width: 20, height: 20, marginRight: 8 }}
                                 resizeMode="contain"
                             />
-
                             <Text style={styles.errorText} numberOfLines={3}>
                                 {error}
                             </Text>
-
                         </View>
                     </View>
                 )}
 
                 <Text style={styles.label}>Correo Electrónico</Text>
-                <TextInput
-                    style={[styles.input, error && styles.inputError]}
-                    value={email}
-                    onChangeText={(text) => {
-                        setEmail(text);
-                        setError(null)
-                    }}
-
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                />
+                <View style={[styles.inputWrapper, !!error && styles.inputWrapperError]}>
+                    <TextInput
+                        style={styles.input}
+                        value={email}
+                        onChangeText={(text) => {
+                            setEmail(text);
+                            setError(null);
+                        }}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                    />
+                </View>
 
                 <Text style={styles.label}>Contraseña</Text>
-                <View style={{ position: 'relative' }}>
+                <View style={[styles.inputWrapper, !!error && styles.inputWrapperError]}>
                     <TextInput
-                        style={[styles.input, error && styles.inputError]}
+                        style={styles.input}
                         value={password}
                         onChangeText={(text) => {
-                            setPassword(text),
-                                setError(null);
+                            setPassword(text);
+                            setError(null);
                         }}
                         secureTextEntry={!showPasswd}
                     />
-
                     <TouchableOpacity
                         onPress={() => setShowPasswd(!showPasswd)}
-                        style={{ position: 'absolute', right: 10, top: 12 }}
+                        style={styles.eyeIcon}
                     >
                         <Ionicons
                             name={showPasswd ? 'eye-off' : 'eye'}
@@ -98,7 +91,6 @@ export default function LoginScreen({ navigation }: any) {
                     </TouchableOpacity>
                 </View>
 
-
                 <TouchableOpacity
                     style={styles.checkRow}
                     onPress={() => setKeepSession(!keepSession)}
@@ -107,7 +99,6 @@ export default function LoginScreen({ navigation }: any) {
                     <Text style={styles.checkLabel}>Mantener sesión iniciada</Text>
                 </TouchableOpacity>
 
-
                 <TouchableOpacity
                     style={[styles.button, loading && { opacity: 0.7 }]}
                     onPress={handleLogin}
@@ -115,7 +106,6 @@ export default function LoginScreen({ navigation }: any) {
                 >
                     <Text style={styles.buttonText}>{loading ? 'Entrando...' : 'Entrar'}</Text>
                 </TouchableOpacity>
-
 
                 <Text style={styles.linkText}>
                     ¿No tienes cuenta?{' '}
@@ -176,14 +166,32 @@ const styles = StyleSheet.create({
         marginBottom: 6,
         fontSize: 13,
     },
-    input: {
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
         borderWidth: 1,
         borderColor: '#ddd',
         borderRadius: 8,
-        padding: 10,
         marginBottom: 16,
+        backgroundColor: '#fff',
+    },
+    inputWrapperError: {
+        borderColor: '#FF9E85',
+        backgroundColor: '#FEF2F2',
+    },
+    input: {
+        flex: 1,
+        paddingLeft: 14,
+        paddingRight: 10,
+        paddingTop: 10,
+        paddingBottom: 10,
         fontSize: 14,
         color: '#333',
+    },
+    eyeIcon: {
+        position: 'absolute',
+        right: 10,
+        top: 12,
     },
     checkRow: {
         flexDirection: 'row',
@@ -243,17 +251,11 @@ const styles = StyleSheet.create({
         padding: 12,
         marginBottom: 16,
     },
-
     errorText: {
         color: '#C95E02',
         fontSize: 13,
         fontWeight: '500',
-        flex: 1,           
-        flexWrap: 'wrap',  
+        flex: 1,
+        flexWrap: 'wrap',
     },
-
-    inputError: {
-        borderColor: '#FF9E85',
-        backgroundColor: '#FEF2F2',
-    }
 });

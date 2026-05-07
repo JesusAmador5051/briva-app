@@ -6,7 +6,7 @@ interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
-  setTokens: (tokens: AuthTokens) => Promise<void>;
+  setTokens: (tokens: AuthTokens, keepSession?:boolean) => Promise<void>;
   clearTokens: () => Promise<void>;
   loadTokens: () => Promise<void>;
 }
@@ -16,9 +16,13 @@ export const useAuthStore = create<AuthState>((set) => ({
   refreshToken: null,
   isAuthenticated: false,
 
-  setTokens: async (tokens) => {
-    await SecureStore.setItemAsync('accessToken', tokens.accessToken);
-    await SecureStore.setItemAsync('refreshToken', tokens.refreshToken);
+  setTokens: async (tokens, keepSession = false) => {
+
+    if (keepSession) {
+      await SecureStore.setItemAsync('accessToken', tokens.accessToken);
+      await SecureStore.setItemAsync('refreshToken', tokens.refreshToken);
+    }
+
     set({
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
@@ -39,7 +43,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   loadTokens: async () => {
     const accessToken = await SecureStore.getItemAsync('accessToken');
     const refreshToken = await SecureStore.getItemAsync('refreshToken');
-    if (accessToken && refreshToken) {
+    if (refreshToken) {
       set({ accessToken, refreshToken, isAuthenticated: true });
     }
   },
