@@ -9,6 +9,8 @@ import { AppConfigModule } from './config/config.module';
 import { BlockedApp } from './config/entities/blocked-app.entity';
 import { TimerModule } from './timer/timer.module';
 import { TimerSession } from './timer/entities/timer-session.entity';
+import { VerificationModule } from './verification/verification.module';
+import { VerificationAttempt } from './verification/entities/verification-attempt.entity';
 
 @Module({
   imports: [
@@ -23,7 +25,13 @@ import { TimerSession } from './timer/entities/timer-session.entity';
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
         url: configService.getOrThrow<string>('DATABASE_URL'),
-        entities: [User, Activity, BlockedApp, TimerSession],
+        entities: [
+          User,
+          Activity,
+          BlockedApp,
+          TimerSession,
+          VerificationAttempt,
+        ],
         // synchronize: true solo en desarrollo (en producción usar migraciones)
         synchronize: configService.get('NODE_ENV') !== 'production',
         ssl: {
@@ -37,6 +45,7 @@ import { TimerSession } from './timer/entities/timer-session.entity';
     ActivitiesModule,
     AppConfigModule,
     TimerModule,
+    VerificationModule,
   ],
 })
 export class AppModule {}
