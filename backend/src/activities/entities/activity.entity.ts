@@ -29,6 +29,7 @@ export enum ActivityStatus {
   IN_PROGRESS = 'in_progress',
   COMPLETED = 'completed',
   OVERDUE = 'overdue',
+  NOT_COMPLETED = 'not_completed',
 }
 
 export enum VerificationMethod {
