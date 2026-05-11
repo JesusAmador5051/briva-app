@@ -11,16 +11,18 @@ const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
-  let token = useAuthStore.getState().accessToken;
+    let token = useAuthStore.getState().accessToken;
+    console.log('TOKEN DEL STORE:', token);
 
-  if (!token) {
-    token = await SecureStore.getItemAsync('accessToken');
-  }
+    if (!token) {
+        token = await SecureStore.getItemAsync('accessToken');
+        console.log('TOKEN DE SECURESTORE:', token);
+    }
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
 });
 
 

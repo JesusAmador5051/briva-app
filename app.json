@@ -21,16 +21,18 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.andy.palma.BRIVA"
     },
     "web": {
       "favicon": "./assets/icono.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "@react-native-community/datetimepicker"
     ],
-    "extra":{
-      "apiUrl":"http://10.41.16.156:3000/api"
+    "extra": {
+      "apiUrl": "http://192.168.1.77:3000/api"
     }
   }
 }
