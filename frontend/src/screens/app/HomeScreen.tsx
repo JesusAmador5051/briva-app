@@ -12,7 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActividades } from './useActividades';
 import { Actividad } from '../../types/actividades.types';
-
+import ActividadModal from './ActividadModal';
+import { useEffect } from 'react';
 
 const DIAS_CORTO = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 const MESES = [
@@ -75,19 +76,19 @@ const STATUS_CONFIG: Record<
     Actividad['status'],
     { label: string; color: string; bg: string }
 > = {
-    completed:   { label: 'Completada', color: '#16A34A', bg: '#DCFCE7' },
-    in_progress: { label: 'En curso',   color: '#fff',    bg: '#1FA9A6' },
-    overdue:     { label: 'Atrasada',   color: '#DC2626', bg: '#FEE2E2' },
-    pending:     { label: 'Pendiente',  color: '#555',    bg: '#F3F4F6' },
+    completed: { label: 'Completada', color: '#16A34A', bg: '#DCFCE7' },
+    in_progress: { label: 'En curso', color: '#fff', bg: '#1FA9A6' },
+    overdue: { label: 'Atrasada', color: '#DC2626', bg: '#FEE2E2' },
+    pending: { label: 'Pendiente', color: '#555', bg: '#F3F4F6' },
 };
 
 const PRIORITY_CONFIG: Record<
     Actividad['priority'],
     { label: string; color: string }
 > = {
-    high:   { label: 'Alta',  color: '#EF4444' },
+    high: { label: 'Alta', color: '#EF4444' },
     medium: { label: 'Media', color: '#F59E0B' },
-    low:    { label: 'Baja',  color: '#22C55E' },
+    low: { label: 'Baja', color: '#22C55E' },
 };
 
 // ─── sub-componentes ─────────────────────────────────────────────────────────
@@ -108,10 +109,12 @@ function MetaDot({ color = '#1FA9A6' }: { color?: string }) {
 function ActividadCard({
     actividad,
     onPress,
+    onLongPress,
     expanded,
 }: {
     actividad: Actividad;
     onPress: () => void;
+    onLongPress: ()=> void;
     expanded: boolean;
 }) {
     const prio = PRIORITY_CONFIG[actividad.priority];
@@ -120,6 +123,7 @@ function ActividadCard({
         <TouchableOpacity
             style={[styles.card, expanded && styles.cardExpanded]}
             onPress={onPress}
+            onLongPress={onLongPress}
             activeOpacity={0.85}
         >
             {/* Fila superior: título + badge */}
@@ -188,19 +192,33 @@ function ActividadCard({
 
 // ─── pantalla principal ───────────────────────────────────────────────────────
 
-export default function HomeScreen({ navigation }: any) {
+export default function HomeScreen({ navigation,route }: any) {
+
+    const [modalActividad, setModalActividad] = useState<Actividad | null>(null);
+
+
+
     const insets = useSafeAreaInsets();
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
     const semana = useMemo(() => getSemana(new Date()), []);
-    const { actividades, loading, error, refetch } = useActividades(selectedDate);
+    const { actividades, loading, error, refetch, eliminarActividad, actualizarActividad } = useActividades(selectedDate);
 
     const fechaLarga = `${capitalize(DIAS_LARGO[selectedDate.getDay()])} ${selectedDate.getDate()} de ${MESES[selectedDate.getMonth()]}`;
 
     const handleToggleCard = (id: string) => {
         setExpandedId((prev) => (prev === id ? null : id));
     };
+
+    useEffect(() => {
+        const actividadActualizada = route?.params?.actividadActualizada;
+        if (actividadActualizada) {
+            actualizarActividad(actividadActualizada);
+            // Limpia el param para que no se re-ejecute
+            navigation.setParams({ actividadActualizada: undefined });
+        }
+    }, [route?.params?.actividadActualizada]);
 
     return (
         <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
@@ -283,8 +301,7 @@ export default function HomeScreen({ navigation }: any) {
                 {/* Tarjetas con marcadores de hora */}
                 {actividades.map((act, index) => {
                     const hora = horaLabel(act.startDatetime);
-                    const horaAnterior =
-                        index > 0 ? horaLabel(actividades[index - 1].startDatetime) : null;
+                    const horaAnterior = index > 0 ? horaLabel(actividades[index - 1].startDatetime) : null;
                     const mostrarHora = hora !== horaAnterior;
 
                     return (
@@ -299,10 +316,12 @@ export default function HomeScreen({ navigation }: any) {
                                 actividad={act}
                                 expanded={expandedId === act.id}
                                 onPress={() => handleToggleCard(act.id)}
+                                onLongPress={() => setModalActividad(act)}   // ← nuevo
                             />
                         </View>
                     );
                 })}
+
             </ScrollView>
 
             {/* ── FAB ── */}
@@ -312,6 +331,14 @@ export default function HomeScreen({ navigation }: any) {
             >
                 <Ionicons name="add" size={30} color="#fff" />
             </TouchableOpacity>
+
+            <ActividadModal
+                actividad={modalActividad}
+                visible={!!modalActividad}
+                onClose={() => setModalActividad(null)}
+                onEliminar={eliminarActividad}
+                onEditar={(actividad) => navigation.navigate('EditarActividad', { actividad })}
+            />
         </View>
     );
 }
