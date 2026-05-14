@@ -45,7 +45,7 @@ export default function RegisterScreen({ navigation }: any) {
       setLoading(true);
       const response = await registerApi(payload);
       await setTokens(response);
-      navigation.navigate('Login');
+      //navigation.navigate('Login');
 
     } catch (error: any) {
 
@@ -55,6 +55,9 @@ export default function RegisterScreen({ navigation }: any) {
     } finally {
       setLoading(false);
     }
+
+    
+    
   };
 
 
