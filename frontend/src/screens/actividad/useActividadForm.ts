@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { createActividad } from '../../api/actividades';
+import { Actividad } from '../../types/actividades.types';
 
-export function useCrearActividad() {
+export function useActividadForm(actividadInicial?: Actividad) {
 
     const [pasoActual, setPasoActual] = useState(1);
     const [errors, setErrors] = useState<Record<string, boolean>>({});
 
-    const [titulo, setTitulo] = useState('');
-    const [descripcion, setDescripcion] = useState('');
+    const [titulo, setTitulo] = useState(actividadInicial?.title ?? '');
+    const [descripcion, setDescripcion] = useState(actividadInicial?.description ?? '');
     const [categoria, setCategoria] = useState<'academic' | 'health' | 'habit' | 'work' | 'productivity' | 'other'>('academic');
     const [fechaHora, setFechaHora] = useState<Date>(new Date());
     const [duracion, setDuracion] = useState('');

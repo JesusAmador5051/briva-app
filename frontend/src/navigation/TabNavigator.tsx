@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeStack from './HomeStack';
+import ProfileScreen from '../screens/app/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -25,11 +26,20 @@ export default function TabNavigator() {
           if (route.name === 'Home') {
             iconName = focused ? 'home' : 'home-outline';
           }
+          if (route.name === 'Profile') {
+            iconName = focused ? 'person' : 'person-outline';
+          }
           return <Ionicons name={iconName} size={size} color={color} />;
         },
       })}
     >
       <Tab.Screen name="Home" component={HomeStack} />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ tabBarLabel: 'Perfil' }}
+      />
+
     </Tab.Navigator>
   );
 }

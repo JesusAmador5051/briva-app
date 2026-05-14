@@ -9,36 +9,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Actividad } from '../../types/actividades.types';
+import { CATEGORIA_LABEL,STATUS_CONFIG, VERIFICACION_LABEL,PRIORITY_CONFIG} from '../actividad/constants/actividades.cons';
 
-// ── reutilizamos los mismos mapeos que HomeScreen ──
-const CATEGORIA_LABEL: Record<Actividad['category'], string> = {
-    academic: 'Académica',
-    health: 'Salud',
-    habit: 'Hábito',
-    work: 'Trabajo',
-    productivity: 'Productividad',
-    other: 'Otro',
-};
-
-const VERIFICACION_LABEL: Record<Actividad['verificationMethod'], string> = {
-    none: 'Ninguna',
-    photo: 'Fotografía',
-    questions: 'Preguntas',
-    both: 'Foto + Preguntas',
-};
-
-const STATUS_CONFIG: Record<Actividad['status'], { label: string; color: string; bg: string }> = {
-    completed:   { label: 'Completada', color: '#16A34A', bg: '#DCFCE7' },
-    in_progress: { label: 'En curso',   color: '#fff',    bg: '#1FA9A6' },
-    overdue:     { label: 'Atrasada',   color: '#DC2626', bg: '#FEE2E2' },
-    pending:     { label: 'Pendiente',  color: '#555',    bg: '#F3F4F6' },
-};
-
-const PRIORITY_CONFIG: Record<Actividad['priority'], { label: string; color: string }> = {
-    high:   { label: 'Alta',  color: '#EF4444' },
-    medium: { label: 'Media', color: '#F59E0B' },
-    low:    { label: 'Baja',  color: '#22C55E' },
-};
 
 const horaLabel = (isoString: string) => {
     const d = new Date(isoString);

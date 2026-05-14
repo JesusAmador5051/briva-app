@@ -12,35 +12,10 @@ import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCrearActividad } from './UseCrearActividad';
+import { validarFechaHora } from './utils/fecha';
+import { useActividadForm } from './useActividadForm';
+import { CATEGORIAS, PRIORIDADES,TIMER_TYPES, VERIFICACIONES } from './constants/actividades.cons';
 
-const CATEGORIAS = [
-    { value: 'academic', label: 'Académico', icon: '📚' },
-    { value: 'health', label: 'Salud', icon: '🏃' },
-    { value: 'habit', label: 'Hábito', icon: '🔁' },
-    { value: 'work', label: 'Trabajo', icon: '💼' },
-    { value: 'productivity', label: 'Productividad', icon: '⚡' },
-    { value: 'other', label: 'Otro', icon: '🗂️' },
-] as const;
-
-const PRIORIDADES = [
-    { value: 'high', label: 'Alta', color: '#EF4444' },
-    { value: 'medium', label: 'Media', color: '#F59E0B' },
-    { value: 'low', label: 'Baja', color: '#22C55E' },
-] as const;
-
-const TIMER_TYPES = [
-    { value: 'none', label: 'Sin timer', icon: '🚫' },
-    { value: 'simple', label: 'Simple', icon: '⏱️' },
-    { value: 'pomodoro', label: 'Pomodoro', icon: '🍅' },
-] as const;
-
-const VERIFICACIONES = [
-    { value: 'none', label: 'Ninguna' },
-    { value: 'photo', label: 'Foto' },
-    { value: 'questions', label: 'Preguntas' },
-    { value: 'both', label: 'Ambos' },
-] as const;
 
 export default function CrearActividadScreen({ navigation }: any) {
 
@@ -66,23 +41,11 @@ export default function CrearActividadScreen({ navigation }: any) {
         handleSiguiente,
         handleAtras,
         handleGuardar,
-    } = useCrearActividad();
+    } = useActividadForm();
 
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
 
-    const validarFechaHora = (nuevaFechaHora: Date): boolean => {
-        const ahora = new Date();
-        if (nuevaFechaHora < ahora) {
-            Alert.alert(
-                'Fecha u hora inválida',
-                'No puedes seleccionar una fecha u hora que ya pasó.',
-                [{ text: 'Entendido', style: 'default' }]
-            );
-            return false;
-        }
-        return true;
-    };
 
     const handleCambioFecha = (_event: any, selectedDate?: Date) => {
         setMostrarFecha(false);
@@ -234,7 +197,7 @@ export default function CrearActividadScreen({ navigation }: any) {
                                                 onPress={() => setCategoria(c.value)}
                                                 style={[styles.chipInline, categoria === c.value && styles.chipInlineActivo]}
                                             >
-                                                <Text style={{ marginRight: 3, fontSize: 12 }}>{c.icon}</Text>
+                                                <Ionicons name={c.icon} size={14} color={categoria === c.value ? '#1FA9A6' : '#666'} />
                                                 <Text style={[styles.chipInlineText, categoria === c.value && styles.chipInlineTextActivo]}>
                                                     {c.label}
                                                 </Text>
