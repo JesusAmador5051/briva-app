@@ -121,6 +121,7 @@ Responde ÚNICAMENTE con un JSON válido con esta estructura exacta, sin texto a
 
     const prompt = `Eres un asistente de verificación de actividades de productividad personal.
 El usuario realizó la actividad: "${activityTitle}".
+${activityDescription ? `Descripción: ${activityDescription}` : ''}
 Evalúa si las siguientes respuestas demuestran que el usuario realizó la actividad.
 Sé razonable: una respuesta parcialmente correcta o que demuestre esfuerzo cuenta como correcta.
 
