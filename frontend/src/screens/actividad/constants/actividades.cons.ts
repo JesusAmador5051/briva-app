@@ -1,7 +1,7 @@
 import { Actividad } from "../../../types/actividades.types";
 
 
-//home - actividad modal
+//home y  actividad modal
 export const CATEGORIA_LABEL: Record<Actividad['category'], string> = {
     academic: 'Académica',
     health: 'Salud',

@@ -134,7 +134,7 @@ export default function RegisterScreen({ navigation }: any) {
           <Text style={styles.label}>Contraseña</Text>
           <View style={[styles.inputWrapper, (!!error || passwordError) && styles.inputWrapperError]}>
             <TextInput
-              style={styles.input}        // <- tiene flex: 1, empuja el ícono a la derecha
+              style={styles.input}        
               value={password}
               onChangeText={(texto) => {
                 setPassword(texto);

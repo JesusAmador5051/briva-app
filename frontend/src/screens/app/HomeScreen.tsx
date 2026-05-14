@@ -25,7 +25,6 @@ const DIAS_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viern
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Devuelve los 5 días centrados en hoy (2 antes, hoy, 2 después) */
 const getSemana = (base: Date): Date[] => {
     return [-2, -1, 0, 1, 2].map((offset) => {
         const d = new Date(base);
@@ -55,7 +54,6 @@ const duracionLabel = (minutos: number): string => {
     return m === 0 ? `${h}h` : `${h}h ${m}min`;
 };
 
-// ─── sub-componentes ─────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: Actividad['status'] }) {
     const cfg = STATUS_CONFIG[status];
@@ -90,7 +88,6 @@ function ActividadCard({
             onLongPress={onLongPress}
             activeOpacity={0.85}
         >
-            {/* Fila superior: título + badge */}
             <View style={styles.cardTop}>
                 <Text style={styles.cardTitle} numberOfLines={expanded ? undefined : 1}>
                     {actividad.title}
@@ -98,7 +95,6 @@ function ActividadCard({
                 <StatusBadge status={actividad.status} />
             </View>
 
-            {/* Meta: duración · categoría · verificación */}
             <View style={styles.metaRow}>
                 <Text style={styles.metaText}>{duracionLabel(actividad.estimatedDuration)}</Text>
                 <MetaDot />
@@ -113,7 +109,6 @@ function ActividadCard({
                 )}
             </View>
 
-            {/* Expandido: detalle completo */}
             {expanded && (
                 <View style={styles.expandido}>
                     <View style={styles.expandidoFila}>
@@ -142,7 +137,6 @@ function ActividadCard({
                         </View>
                     </View>
 
-                    {/* Botón Completar solo si está en curso */}
                     {actividad.status === 'in_progress' && (
                         <TouchableOpacity style={styles.btnCompletar}>
                             <Text style={styles.btnCompletarText}>Completar</Text>

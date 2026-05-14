@@ -17,7 +17,7 @@ import { Actividad } from '../../types/actividades.types';
 import { useActividadForm } from './useActividadForm';
 import { CATEGORIAS, PRIORIDADES,TIMER_TYPES,VERIFICACIONES } from './constants/actividades.cons';
 
-// ── La pantalla recibe la actividad desde route.params ──
+// actividad desde route.params
 export default function EditarActividadScreen({ navigation, route }: any) {
     const actividad: Actividad = route.params.actividad;
     const insets = useSafeAreaInsets();
