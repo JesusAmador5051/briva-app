@@ -5,16 +5,13 @@ import { Actividad } from "../../../types/actividades.types";
 export const CATEGORIA_LABEL: Record<Actividad['category'], string> = {
     academic: 'Académica',
     health: 'Salud',
-    habit: 'Hábito',
+    habits: 'Hábito',
     work: 'Trabajo',
     productivity: 'Productividad',
     other: 'Otro',
 };
 
-export const STATUS_CONFIG: Record<
-    Actividad['status'],
-    { label: string; color: string; bg: string }
-> = {
+export const STATUS_CONFIG: Record<Actividad['status'], { label: string; color: string; bg: string }> = {
     completed: { label: 'Completada', color: '#16A34A', bg: '#DCFCE7' },
     in_progress: { label: 'En curso', color: '#fff', bg: '#1FA9A6' },
     overdue: { label: 'Atrasada', color: '#DC2626', bg: '#FEE2E2' },
@@ -41,7 +38,7 @@ export const VERIFICACION_LABEL: Record<Actividad['verificationMethod'], string>
 export const CATEGORIAS = [
     { value: 'academic', label: 'Académico', icon: 'book-outline' },
 { value: 'health',   label: 'Salud',     icon: 'fitness-outline' },
-{ value: 'habit',    label: 'Hábito',    icon: 'repeat-outline' },
+{ value: 'habits',    label: 'Hábito',    icon: 'repeat-outline' },
 { value: 'work',     label: 'Trabajo',   icon: 'briefcase-outline' },
 { value: 'productivity', label: 'Productividad', icon: 'flash-outline' },
 { value: 'other',    label: 'Otro',      icon: 'grid-outline' }

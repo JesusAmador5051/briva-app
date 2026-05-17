@@ -4,7 +4,7 @@ export interface CrearActividad {
     startDatetime: string;
     estimatedDuration: number;
     priority: 'high' | 'medium' | 'low';
-    category: 'academic' | 'health' | 'habit' | 'work' | 'productivity' | 'other';
+    category: 'academic' | 'health' | 'habits' | 'work' | 'productivity' | 'other';
     verificationMethod: 'none' | 'photo' | 'questions' | 'both';
     timerType: 'simple' | 'pomodoro' | 'none';
     blockedAppsEnabled: boolean;
@@ -29,12 +29,12 @@ export interface Actividad {
     startDatetime: string;
     estimatedDuration: number;
     priority: 'high' | 'medium' | 'low';
-    category: 'academic' | 'health' | 'habit' | 'work' | 'productivity' | 'other';
+    category: 'academic' | 'health' | 'habits' | 'work' | 'productivity' | 'other';
     status: 'pending' | 'in_progress' | 'completed' | 'overdue'
     verificationMethod: 'none' | 'photo' | 'questions' | 'both';
     routineMode: 'normal' | 'flexible' | 'strict';
     photoUrl: string | null;
-    timeWorked: number;
+    timerType: 'simple' | 'pomodoro' | 'none'; // ← agregar
     xpEarned: number;
     blockedAppsEnabled: boolean;
     pomodoroConfig: PomodoroConfig | null;
@@ -43,9 +43,9 @@ export interface Actividad {
     updatedAt: string;
 }
 
-export interface ActividadResponse{
-    message:string;
-    data:Actividad;
+export interface ActividadResponse {
+    message: string;
+    data: Actividad;
 }
 
 // Para el GET /api/actividades
@@ -56,7 +56,7 @@ export interface GetActividadesParams {
     status?: Actividad['status'];
     priority?: Actividad['priority'];
 }
- 
+
 export interface ListadoActividadesResponse {
     message: string;
     data: Actividad[];

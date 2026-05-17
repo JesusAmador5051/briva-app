@@ -75,7 +75,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
         <View style={{ flex: 1, backgroundColor: '#FFFF' }}>
             <View style={{ height: insets.top, backgroundColor: '#FFFF' }} />
 
-            {/* ── HEADER — dice "Editar" en lugar de "Agregar" ── */}
             <View style={styles.headerCard}>
                 <View style={styles.topRow}>
                     <TouchableOpacity
@@ -99,7 +98,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
             >
                 <View style={styles.card}>
 
-                    {/* ── STEPPER ── */}
                     <View style={styles.stepsRow}>
                         {[1, 2, 3].map((n) => (
                             <View key={n} style={styles.stepItem}>
@@ -120,7 +118,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
 
                     <View style={styles.separador} />
 
-                    {/* ── Títulos de sección ── */}
                     {pasoActual === 1 && (
                         <View style={styles.seccionHeader}>
                             <Text style={styles.seccionTitulo}>
@@ -149,7 +146,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
                         </View>
                     )}
 
-                    {/* ── PASO 1 ── */}
                     {pasoActual === 1 && (
                         <View>
                             <Text style={styles.label}>Nombre</Text>
@@ -195,7 +191,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
                         </View>
                     )}
 
-                    {/* ── PASO 2 ── */}
                     {pasoActual === 2 && (
                         <View>
                             <View style={styles.rowDos}>
@@ -295,7 +290,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
                         </View>
                     )}
 
-                    {/* ── PASO 3 ── */}
                     {pasoActual === 3 && (
                         <View>
                             <Text style={styles.label}>Prioridad</Text>
@@ -356,7 +350,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
                         <Text style={styles.errorHint}>* Completa los campos requeridos</Text>
                     )}
 
-                    {/* ── Botones ── */}
                     <View style={styles.botones}>
                         <TouchableOpacity
                             style={styles.btnSecundario}
@@ -376,8 +369,11 @@ export default function EditarActividadScreen({ navigation, route }: any) {
                                 onPress={async () => {
                                     const actualizada = await handleGuardar();
                                     if (actualizada) {
-                                        // Regresa y le pasa la actividad actualizada a HomeScreen
-                                        navigation.navigate('Home', { actividadActualizada: actualizada });
+                                        navigation.navigate({
+                                            name: 'HomeMain',
+                                            params: { actividadActualizada: actualizada },
+                                            merge: true,
+                                        });
                                     }
                                 }}
                             >

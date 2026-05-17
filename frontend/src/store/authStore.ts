@@ -6,7 +6,8 @@ interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
-  setTokens: (tokens: AuthTokens, keepSession?:boolean) => Promise<void>;
+  isLoadingSession: boolean; // ← nuevo
+  setTokens: (tokens: AuthTokens, keepSession?: boolean) => Promise<void>;
   clearTokens: () => Promise<void>;
   loadTokens: () => Promise<void>;
 }
@@ -15,6 +16,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   refreshToken: null,
   isAuthenticated: false,
+  isLoadingSession: true,
 
   setTokens: async (tokens, keepSession = false) => {
 
@@ -41,10 +43,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   loadTokens: async () => {
-    const accessToken = await SecureStore.getItemAsync('accessToken');
-    const refreshToken = await SecureStore.getItemAsync('refreshToken');
-    if (refreshToken) {
-      set({ accessToken, refreshToken, isAuthenticated: true });
+    try {
+      const accessToken = await SecureStore.getItemAsync('accessToken');
+      const refreshToken = await SecureStore.getItemAsync('refreshToken');
+      if (refreshToken) {
+        set({ accessToken, refreshToken, isAuthenticated: true });
+      }
+    } finally {
+      set({ isLoadingSession: false }); // ← siempre se apaga, haya o no sesión
     }
   },
 }));

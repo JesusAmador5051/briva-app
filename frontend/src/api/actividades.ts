@@ -12,14 +12,13 @@ export const getActividades = async (params?: GetActividadesParams): Promise<Act
     return Array.isArray(response.data) ? response.data : response.data.data ?? [];
 };
 export const getActividadById = async (id: string): Promise<Actividad> => {
-    const response = await api.get<ActividadResponse>(`/actividades/${id}`);
-    return response.data.data;
+    const response = await api.get(`/actividades/${id}`);
+    // Si el backend devuelve directo o envuelto en data
+    return response.data.data ?? response.data;
 };
 
-
-export const updateActividad = async (id: string, data: Partial<CrearActividad>): Promise<Actividad> => {
-    const response = await api.patch<ActividadResponse>(`/actividades/${id}`, data);
-    return response.data.data;
+export const updateActividad = async (id: string, data: Partial<CrearActividad>): Promise<void> => {
+    await api.patch(`/actividades/${id}`, data);
 };
 
 export const deleteActividad = async (id: string): Promise<void> => {
