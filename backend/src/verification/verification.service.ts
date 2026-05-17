@@ -53,6 +53,7 @@ export class VerificationService {
   async verifyPhoto(
     user: User,
     dto: VerifyPhotoDto,
+    file: Express.Multer.File,
   ): Promise<VerificationAttempt> {
     const activity = await this.getActivityOrFail(dto.activityId, user.id);
     this.assertVerificationAllowed(activity, [
@@ -60,37 +61,31 @@ export class VerificationService {
       VerificationMethod.BOTH,
     ]);
 
-    // Subir imagen a Supabase Storage
-    const extension = dto.mimeType.split('/')[1] ?? 'jpg';
+    const extension = file.mimetype.split('/')[1] ?? 'jpg';
     const path = `${user.id}_${activity.id}_${Date.now()}.${extension}`;
-    const photoUrl = await this.storageService.uploadBase64(
-      dto.imageBase64,
-      dto.mimeType,
+    const photoUrl = await this.storageService.uploadBuffer(
+      file.buffer,
+      file.mimetype,
       path,
     );
 
-    // Analizar con Gemini
     const analysis = await this.geminiService.analyzePhoto(
-      dto.imageBase64,
-      dto.mimeType,
+      file.buffer.toString('base64'),
+      file.mimetype,
       activity.title,
       activity.description,
     );
 
-    // Buscar o crear intento en curso para esta actividad
     const attempt = await this.getOrCreateAttempt(activity, user.id);
     attempt.photoUrl = photoUrl;
     attempt.photoApproved = analysis.approved;
 
-    // Si el metodo es solo foto, marcar completado aqui mismo
     if (activity.verificationMethod === VerificationMethod.PHOTO) {
       attempt.approved = analysis.approved;
-      if (analysis.approved) {
+      if (analysis.approved)
         await this.completeActivity(activity, user, attempt);
-      }
     }
 
-    // Si es BOTH, solo guardamos el resultado parcial (se completa al evaluar preguntas)
     return this.attemptRepo.save(attempt);
   }
 
