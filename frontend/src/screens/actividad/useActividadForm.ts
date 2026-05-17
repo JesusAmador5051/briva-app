@@ -1,29 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { createActividad } from '../../api/actividades';
+import { createActividad, updateActividad } from '../../api/actividades';
 import { Actividad } from '../../types/actividades.types';
+import { useConfigStore } from '../../store/configStore';
 
 export function useActividadForm(actividadInicial?: Actividad) {
+
+    const config = useConfigStore((state) => state.config);
+    // ← jala directo del backend
+
 
     const [pasoActual, setPasoActual] = useState(1);
     const [errors, setErrors] = useState<Record<string, boolean>>({});
 
+
+
     const [titulo, setTitulo] = useState(actividadInicial?.title ?? '');
     const [descripcion, setDescripcion] = useState(actividadInicial?.description ?? '');
-    const [categoria, setCategoria] = useState<'academic' | 'health' | 'habit' | 'work' | 'productivity' | 'other'>('academic');
-    const [fechaHora, setFechaHora] = useState<Date>(new Date());
-    const [duracion, setDuracion] = useState('');
-    const [timerType, setTimerType] = useState<'simple' | 'pomodoro' | 'none'>('none');
 
-    const [pomodoroTrabajo, setPomodoroTrabajo] = useState('25');
-    const [pomodoroDescanso, setPomodoroDescanso] = useState('5');
-    const [pomodoroLargo, setPomodoroLargo] = useState('15');
-    const [pomodoroCiclos, setPomodoroCiclos] = useState('4');
 
-    const [prioridad, setPrioridad] = useState<'high' | 'medium' | 'low'>('medium');
-    const [verificacion, setVerificacion] = useState<'none' | 'photo' | 'questions' | 'both'>('none');
-    const [blockedApps, setBlockedApps] = useState(false); // ← estaba faltando
+    const [categoria, setCategoria] = useState(actividadInicial?.category ?? 'academic');
+    const [fechaHora, setFechaHora] = useState<Date>(
+        actividadInicial ? new Date(actividadInicial.startDatetime) : new Date()
+    );
+    const [duracion, setDuracion] = useState(
+        actividadInicial ? String(actividadInicial.estimatedDuration) : ''
+    );
+    const [timerType, setTimerType] = useState(actividadInicial?.timerType ?? 'none');
+    const [prioridad, setPrioridad] = useState(actividadInicial?.priority ?? 'medium');
+    const [verificacion, setVerificacion] = useState(actividadInicial?.verificationMethod ?? 'none');
+    const [blockedApps, setBlockedApps] = useState(actividadInicial?.blockedAppsEnabled ?? false);
 
+    const [pomodoroTrabajo, setPomodoroTrabajo] = useState(String(actividadInicial?.pomodoroConfig?.workMinutes ?? config?.pomodoroDefaults?.workMinutes));
+    const [pomodoroDescanso, setPomodoroDescanso] = useState(String(actividadInicial?.pomodoroConfig?.shortBreakMinutes ?? config?.pomodoroDefaults?.shortBreakMinutes));
+    const [pomodoroLargo, setPomodoroLargo] = useState(String(actividadInicial?.pomodoroConfig?.longBreakMinutes ?? config?.pomodoroDefaults?.longBreakMinutes));
+    const [pomodoroCiclos, setPomodoroCiclos] = useState(String(actividadInicial?.pomodoroConfig?.cyclesBeforeLongBreak ?? config?.pomodoroDefaults?.cycles));
+    // Y borra el useEffect completo
     const validarPaso = (paso: number): boolean => {
         const erroresNuevos: Record<string, boolean> = {};
 
@@ -49,7 +61,7 @@ export function useActividadForm(actividadInicial?: Actividad) {
         setPasoActual(pasoActual - 1);
     };
 
-    const handleGuardar = async (): Promise<boolean> => {
+    const handleGuardar = async (): Promise<Actividad | false> => {
         if (!validarPaso(pasoActual)) return false;
 
         const payload = {
@@ -74,9 +86,55 @@ export function useActividadForm(actividadInicial?: Actividad) {
         };
 
         try {
-            await createActividad(payload);
-            return true;
+            if (actividadInicial) {
+                await updateActividad(actividadInicial.id, payload);
+                return { ...actividadInicial, ...payload } as Actividad;
+            } else {
+                const creada = await createActividad(payload);
+                return creada;
+            }
         } catch (err: any) {
+            // ── Manejo especial del conflicto de horario ──
+            if (err?.response?.status === 409) {
+                const conflicto = err.response.data.conflict;
+                const horaConflicto = new Date(conflicto.startDatetime).toLocaleTimeString('es-MX', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
+                });
+
+                // Retornamos una promesa que se resuelve cuando el usuario decide
+                return new Promise((resolve) => {
+                    Alert.alert(
+                        'Conflicto de horario',
+                        `Ya tienes "${conflicto.title}" a las ${horaConflicto}. ¿Quieres crear la actividad de todas formas?`,
+                        [
+                            {
+                                text: 'Cancelar',
+                                style: 'cancel',
+                                onPress: () => resolve(false), // no hace nada
+                            },
+                            {
+                                text: 'Crear de todas formas',
+                                style: 'destructive',
+                                onPress: async () => {
+                                    try {
+                                        // mismo payload pero con forceCreate: true
+                                        const creada = await createActividad({ ...payload, forceCreate: true });
+                                        resolve(creada);
+                                    } catch (err2: any) {
+                                        const msg = err2?.response?.data?.message ?? 'Error al guardar';
+                                        Alert.alert('Error', msg);
+                                        resolve(false);
+                                    }
+                                },
+                            },
+                        ]
+                    );
+                });
+            }
+
+            // Cualquier otro error
             const msg = err?.response?.data?.message ?? 'Error al guardar';
             Alert.alert('Error', Array.isArray(msg) ? msg.join('\n') : msg);
             return false;

@@ -25,7 +25,6 @@ const DIAS_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viern
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Devuelve los 5 días centrados en hoy (2 antes, hoy, 2 después) */
 const getSemana = (base: Date): Date[] => {
     return [-2, -1, 0, 1, 2].map((offset) => {
         const d = new Date(base);
@@ -55,7 +54,6 @@ const duracionLabel = (minutos: number): string => {
     return m === 0 ? `${h}h` : `${h}h ${m}min`;
 };
 
-// ─── sub-componentes ─────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: Actividad['status'] }) {
     const cfg = STATUS_CONFIG[status];
@@ -90,7 +88,6 @@ function ActividadCard({
             onLongPress={onLongPress}
             activeOpacity={0.85}
         >
-            {/* Fila superior: título + badge */}
             <View style={styles.cardTop}>
                 <Text style={styles.cardTitle} numberOfLines={expanded ? undefined : 1}>
                     {actividad.title}
@@ -98,7 +95,6 @@ function ActividadCard({
                 <StatusBadge status={actividad.status} />
             </View>
 
-            {/* Meta: duración · categoría · verificación */}
             <View style={styles.metaRow}>
                 <Text style={styles.metaText}>{duracionLabel(actividad.estimatedDuration)}</Text>
                 <MetaDot />
@@ -113,7 +109,6 @@ function ActividadCard({
                 )}
             </View>
 
-            {/* Expandido: detalle completo */}
             {expanded && (
                 <View style={styles.expandido}>
                     <View style={styles.expandidoFila}>
@@ -142,7 +137,6 @@ function ActividadCard({
                         </View>
                     </View>
 
-                    {/* Botón Completar solo si está en curso */}
                     {actividad.status === 'in_progress' && (
                         <TouchableOpacity style={styles.btnCompletar}>
                             <Text style={styles.btnCompletarText}>Completar</Text>
@@ -154,7 +148,7 @@ function ActividadCard({
     );
 }
 
-// ─── pantalla principal ───────────────────────────────────────────────────────
+
 
 export default function HomeScreen({ navigation,route }: any) {
 
@@ -187,12 +181,10 @@ export default function HomeScreen({ navigation,route }: any) {
     return (
         <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
 
-            {/* ── HEADER ── */}
             <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                 <Text style={styles.headerTitle}>Mi Agenda</Text>
                 <Text style={styles.headerSub}>{fechaLarga}</Text>
 
-                {/* Selector de semana */}
                 <View style={styles.weekRow}>
                     {semana.map((dia, i) => {
                         const isSelected = mismoDay(dia, selectedDate);
@@ -218,7 +210,7 @@ export default function HomeScreen({ navigation,route }: any) {
                 </View>
             </View>
 
-            {/* ── LISTA ── */}
+            
             <ScrollView
                 style={{ flex: 1 }}
                 contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 12 }}
@@ -227,7 +219,7 @@ export default function HomeScreen({ navigation,route }: any) {
                 }
                 showsVerticalScrollIndicator={false}
             >
-                {/* Encabezado de sección */}
+                
                 <View style={styles.seccionRow}>
                     <Text style={styles.seccionTitulo}>Actividades del día</Text>
                     {actividades.length > 0 && (
@@ -237,12 +229,10 @@ export default function HomeScreen({ navigation,route }: any) {
                     )}
                 </View>
 
-                {/* Estado de carga */}
                 {loading && actividades.length === 0 && (
                     <ActivityIndicator color="#1FA9A6" style={{ marginTop: 40 }} />
                 )}
 
-                {/* Error */}
                 {error && !loading && (
                     <View style={styles.emptyBox}>
                         <Ionicons name="alert-circle-outline" size={40} color="#EF4444" />
@@ -253,7 +243,6 @@ export default function HomeScreen({ navigation,route }: any) {
                     </View>
                 )}
 
-                {/* Sin actividades */}
                 {!loading && !error && actividades.length === 0 && (
                     <View style={styles.emptyBox}>
                         <Ionicons name="calendar-outline" size={48} color="#B0DFE0" />
@@ -262,7 +251,6 @@ export default function HomeScreen({ navigation,route }: any) {
                     </View>
                 )}
 
-                {/* Tarjetas con marcadores de hora */}
                 {actividades.map((act, index) => {
                     const hora = horaLabel(act.startDatetime);
                     const horaAnterior = index > 0 ? horaLabel(actividades[index - 1].startDatetime) : null;
@@ -288,7 +276,6 @@ export default function HomeScreen({ navigation,route }: any) {
 
             </ScrollView>
 
-            {/* ── FAB ── */}
             <TouchableOpacity
                 style={[styles.fab, { bottom: insets.bottom + 16 }]}
                 onPress={() => navigation.navigate('CrearActividad')}

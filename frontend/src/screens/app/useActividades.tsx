@@ -3,6 +3,7 @@ import { getActividades, deleteActividad, updateActividad } from '../../api/acti
 import { Actividad } from '../../types/actividades.types';
 import { toLocalDateString } from '../actividad/utils/fecha';
 
+
 export const useActividades = (selectedDate: Date) => {
     const [actividades, setActividades] = useState<Actividad[]>([]);
     const [loading, setLoading] = useState(false);
@@ -29,7 +30,6 @@ export const useActividades = (selectedDate: Date) => {
         fetchActividades();
     }, [fetchActividades]);
 
-    // ── Eliminar ──
     const eliminarActividad = useCallback(async (id: string): Promise<boolean> => {
         try {
             await deleteActividad(id);
@@ -40,7 +40,6 @@ export const useActividades = (selectedDate: Date) => {
         }
     }, []);
 
-    // ── Actualizar localmente tras editar ──
     const actualizarActividad = useCallback((actualizada: Actividad) => {
         setActividades(prev =>
             prev.map(a => a.id === actualizada.id ? actualizada : a)
