@@ -1,9 +1,22 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiConsumes,
   ApiOperation,
   ApiResponse,
   ApiTags,
+  ApiBody,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt.guards';
@@ -22,7 +35,18 @@ export class VerificationController {
   constructor(private readonly verificationService: VerificationService) {}
 
   @Post('foto')
+  @UseInterceptors(FileInterceptor('image'))
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Verificar actividad mediante fotografía' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        activityId: { type: 'string', format: 'uuid' },
+        image: { type: 'string', format: 'binary' },
+      },
+    },
+  })
   @ApiResponse({
     status: 201,
     description: 'Resultado del análisis de la foto',
@@ -32,8 +56,23 @@ export class VerificationController {
     description: 'Método de verificación no compatible',
   })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
-  verifyPhoto(@CurrentUser() user: User, @Body() dto: VerifyPhotoDto) {
-    return this.verificationService.verifyPhoto(user, dto);
+  verifyPhoto(
+    @CurrentUser() user: User,
+    @Body() dto: VerifyPhotoDto,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({
+            maxSize: 1024 * 1024 * 5,
+            message: 'La imagen no debe pesar más de 5MB',
+          }),
+          new FileTypeValidator({ fileType: 'image/(jpeg|png|jpg|webp)' }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    return this.verificationService.verifyPhoto(user, dto, file);
   }
 
   @Post('preguntas/generar')

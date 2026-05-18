@@ -17,13 +17,11 @@ export class SupabaseStorageService {
     );
   }
 
-  async uploadBase64(
-    base64: string,
+  async uploadBuffer(
+    buffer: Buffer,
     mimeType: string,
     path: string,
   ): Promise<string> {
-    const buffer = Buffer.from(base64, 'base64');
-
     const { error } = await this.client.storage
       .from(this.bucket)
       .upload(path, buffer, {

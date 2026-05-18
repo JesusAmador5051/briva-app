@@ -66,15 +66,11 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
             transparent
             onRequestClose={onClose}
         >
-            {/* Fondo oscuro */}
             <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose} />
 
-            {/* Sheet */}
             <View style={styles.sheet}>
-                {/* Handle */}
                 <View style={styles.handle} />
 
-                {/* Header del modal */}
                 <View style={styles.modalHeader}>
                     <View style={{ flex: 1 }}>
                         <Text style={styles.modalTitulo}>{actividad.title}</Text>
@@ -88,12 +84,10 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
                 </View>
 
                 <ScrollView showsVerticalScrollIndicator={false}>
-                    {/* Descripción */}
                     {actividad.description ? (
                         <Text style={styles.descripcion}>{actividad.description}</Text>
                     ) : null}
 
-                    {/* Grid de detalles */}
                     <View style={styles.grid}>
                         <DetalleItem icon="time-outline" label="Hora" value={horaLabel(actividad.startDatetime)} />
                         <DetalleItem icon="hourglass-outline" label="Duración" value={duracionLabel(actividad.estimatedDuration)} />
@@ -117,7 +111,6 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
                         )}
                     </View>
 
-                    {/* Botones acción */}
                     <View style={styles.botones}>
                         <TouchableOpacity style={styles.btnEditar} onPress={() => { onClose(); onEditar(actividad); }}>
                             <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />

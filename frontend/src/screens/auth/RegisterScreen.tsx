@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { registerApi } from '../../api/auth';
 import { useAuthStore } from '../../store/authStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -134,7 +134,7 @@ export default function RegisterScreen({ navigation }: any) {
           <Text style={styles.label}>Contraseña</Text>
           <View style={[styles.inputWrapper, (!!error || passwordError) && styles.inputWrapperError]}>
             <TextInput
-              style={styles.input}        // <- tiene flex: 1, empuja el ícono a la derecha
+              style={styles.input}        
               value={password}
               onChangeText={(texto) => {
                 setPassword(texto);

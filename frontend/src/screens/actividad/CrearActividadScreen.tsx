@@ -74,15 +74,10 @@ export default function CrearActividadScreen({ navigation }: any) {
     return (
         <View style={{ flex: 1, backgroundColor: '#FFFF' }}>
 
-            {/* ══════════════════════════════════════════
-                FONDO CELESTE que respeta el notch
-            ══════════════════════════════════════════ */}
+         
             <View style={{ height: insets.top, backgroundColor: '#FFFF' }} />
 
-            {/* ══════════════════════════════════════════
-                HEADER BLANCO: flecha + título
-                Con pequeño margen superior para separarlo del notch
-            ══════════════════════════════════════════ */}
+           
             <View style={styles.headerCard}>
                 <View style={styles.topRow}>
                     <TouchableOpacity
@@ -100,9 +95,6 @@ export default function CrearActividadScreen({ navigation }: any) {
                 </View>
             </View>
 
-            {/* ══════════════════════════════════════════
-                CONTENIDO SCROLLEABLE
-            ══════════════════════════════════════════ */}
             <ScrollView
                 style={{ flex: 1, backgroundColor: '#E8FFFF' }}
                 contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
@@ -110,7 +102,6 @@ export default function CrearActividadScreen({ navigation }: any) {
             >
                 <View style={styles.card}>
 
-                    {/* ── STEPPER centrado dentro del card ── */}
                     <View style={styles.stepsRow}>
                         {[1, 2, 3].map((n) => (
                             <View key={n} style={styles.stepItem}>
@@ -129,10 +120,8 @@ export default function CrearActividadScreen({ navigation }: any) {
                         ))}
                     </View>
 
-                    {/* Línea separadora */}
                     <View style={styles.separador} />
 
-                    {/* ── Título de sección ── */}
                     {pasoActual === 1 && (
                         <View style={styles.seccionHeader}>
                             <Text style={styles.seccionTitulo}>
@@ -161,7 +150,6 @@ export default function CrearActividadScreen({ navigation }: any) {
                         </View>
                     )}
 
-                    {/* ────────── PASO 1 ────────── */}
                     {pasoActual === 1 && (
                         <View>
                             <Text style={styles.label}>Nombre</Text>
@@ -209,7 +197,6 @@ export default function CrearActividadScreen({ navigation }: any) {
                         </View>
                     )}
 
-                    {/* ────────── PASO 2 ────────── */}
                     {pasoActual === 2 && (
                         <View>
                             <View style={styles.rowDos}>
@@ -310,7 +297,7 @@ export default function CrearActividadScreen({ navigation }: any) {
                         </View>
                     )}
 
-                    {/* ────────── PASO 3 ────────── */}
+                 
                     {pasoActual === 3 && (
                         <View>
                             <Text style={styles.label}>Prioridad</Text>
@@ -371,7 +358,7 @@ export default function CrearActividadScreen({ navigation }: any) {
                         <Text style={styles.errorHint}>* Completa los campos requeridos</Text>
                     )}
 
-                    {/* ── Botones ── */}
+                    
                     <View style={styles.botones}>
                         {pasoActual > 1 ? (
                             <TouchableOpacity style={styles.btnSecundario} onPress={handleAtras}>
@@ -410,7 +397,6 @@ export default function CrearActividadScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
 
-    // ── Header blanco con sombra, separado unos cm del notch ──
     headerCard: {
         backgroundColor: '#fff',
 
@@ -418,7 +404,7 @@ const styles = StyleSheet.create({
         paddingTop: 10,
         paddingBottom: 20,
 
-        marginBottom: 12,      // espacio entre header y scroll
+        marginBottom: 12,      
     },
     topRow: {
         flexDirection: 'row',
@@ -428,7 +414,7 @@ const styles = StyleSheet.create({
         padding: 4,
     },
 
-    // ── Título ──
+    // ── Titulo ──
     headerTitulo: {
         fontSize: 30,
         fontWeight: '900',
@@ -449,7 +435,6 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
 
-    // ── Card formulario ──
     card: {
         backgroundColor: '#fff',
         borderRadius: 18,
@@ -460,11 +445,10 @@ const styles = StyleSheet.create({
         elevation: 3,
     },
 
-    // ── Stepper CENTRADO en el card ──
     stepsRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',   // ← centrado horizontalmente
+        justifyContent: 'center',   
         marginBottom: 4,
     },
     stepItem: {
@@ -507,14 +491,12 @@ const styles = StyleSheet.create({
         backgroundColor: '#1FA9A6',
     },
 
-    // ── Separador stepper / formulario ──
     separador: {
         height: 1,
         backgroundColor: '#e8f7f7',
         marginVertical: 14,
     },
 
-    // ── Encabezado de sección ──
     seccionHeader: { marginBottom: 18 },
     seccionTitulo: { fontSize: 18, fontWeight: '700', lineHeight: 24 },
     seccionNegro: { color: '#0D1B3E' },
@@ -522,11 +504,9 @@ const styles = StyleSheet.create({
     seccionNaranja: { color: '#C85E02' },
     seccionSub: { fontSize: 12, color: '#888', marginTop: 2 },
 
-    // ── Labels ──
     label: { color: '#1FA9A6', fontWeight: '600', marginBottom: 5, fontSize: 13 },
     labelNaranja: { color: '#C85E02', fontWeight: '600', marginBottom: 5, fontSize: 13 },
 
-    // ── Inputs ──
     inputWrapper: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -555,10 +535,8 @@ const styles = StyleSheet.create({
     },
     errorInline: { color: '#EF4444', fontSize: 12, marginBottom: 10, marginTop: -8 },
 
-    // ── Dos columnas ──
     rowDos: { flexDirection: 'row', gap: 10 },
 
-    // ── Chips ──
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
     chip: {
         flexDirection: 'row',
@@ -587,7 +565,6 @@ const styles = StyleSheet.create({
     chipInlineText: { fontSize: 12, color: '#666' },
     chipInlineTextActivo: { color: '#1FA9A6', fontWeight: '700' },
 
-    // ── Pomodoro ──
     pomoBox: {
         backgroundColor: '#F0FAFA',
         borderRadius: 12,
@@ -599,7 +576,6 @@ const styles = StyleSheet.create({
     },
     pomoTitle: { fontSize: 14, fontWeight: '600', color: '#0D1B3E', marginBottom: 10 },
 
-    // ── Switch ──
     switchRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -612,10 +588,8 @@ const styles = StyleSheet.create({
     },
     switchDesc: { fontSize: 12, color: '#aaa', marginTop: 2 },
 
-    // ── Error ──
     errorHint: { color: '#EF4444', fontSize: 12, marginBottom: 10 },
 
-    // ── Botones ──
     botones: {
         flexDirection: 'row',
         justifyContent: 'space-between',
