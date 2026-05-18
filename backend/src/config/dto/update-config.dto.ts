@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsInt,
   IsOptional,
+  IsTimeZone,
   Max,
   Min,
   ValidateNested,
@@ -59,4 +60,9 @@ export class UpdateConfigDto {
   @Type(() => PomodoroDefaultsDto)
   @IsOptional()
   pomodoroDefaults?: PomodoroDefaultsDto;
+
+  @ApiPropertyOptional({ example: 'America/Tijuana' })
+  @IsTimeZone({ message: 'La zona horaria no es válida' })
+  @IsOptional()
+  timezone?: string;
 }

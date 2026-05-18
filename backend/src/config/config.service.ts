@@ -26,6 +26,7 @@ export class ConfigService {
     return {
       routineMode: user.routineMode,
       rewardsEnabled: user.rewardsEnabled,
+      timezone: user.timezone,
       pomodoroDefaults: {
         workMinutes: user.pomodoroWorkMinutes,
         shortBreakMinutes: user.pomodoroShortBreak,
@@ -42,6 +43,7 @@ export class ConfigService {
     if (dto.routineMode !== undefined) user.routineMode = dto.routineMode;
     if (dto.rewardsEnabled !== undefined)
       user.rewardsEnabled = dto.rewardsEnabled;
+    if (dto.timezone !== undefined) user.timezone = dto.timezone;
 
     if (dto.pomodoroDefaults) {
       const p = dto.pomodoroDefaults;

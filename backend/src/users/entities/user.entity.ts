@@ -42,10 +42,19 @@ export class User {
   @Column({ name: 'current_streak', default: 0 })
   currentStreak!: number;
 
+  @Column({ name: 'last_streak_date', nullable: true, type: 'date' })
+  lastStreakDate!: string | null;
+
   @Column({ name: 'rewards_enabled', default: true })
   rewardsEnabled!: boolean;
 
-  // Se utilizan estos si no se configura el pomodoro en la actividad
+  // Para evaluar días calendario de racha sin depender del cliente
+  @Column({
+    name: 'timezone',
+    default: 'America/Tijuana',
+  })
+  timezone!: string;
+
   @Column({ name: 'pomodoro_work_minutes', default: 25 })
   pomodoroWorkMinutes!: number;
 

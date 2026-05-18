@@ -24,6 +24,7 @@ export class UsersService {
     email: string;
     name: string;
     passwordHash: string;
+    timezone?: string;
   }): Promise<User> {
     const user = this.userRepository.create(data);
     return this.userRepository.save(user);

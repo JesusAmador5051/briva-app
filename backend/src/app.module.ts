@@ -11,6 +11,7 @@ import { TimerModule } from './timer/timer.module';
 import { TimerSession } from './timer/entities/timer-session.entity';
 import { VerificationModule } from './verification/verification.module';
 import { VerificationAttempt } from './verification/entities/verification-attempt.entity';
+import { GamificationModule } from './gamification/gamification.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { VerificationAttempt } from './verification/entities/verification-attemp
     AppConfigModule,
     TimerModule,
     VerificationModule,
+    GamificationModule,
   ],
 })
 export class AppModule {}

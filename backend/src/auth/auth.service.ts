@@ -46,6 +46,7 @@ export class AuthService {
       email: dto.email,
       name: dto.name,
       passwordHash,
+      timezone: dto.timezone ?? 'America/Tijuana',
     });
 
     const tokens = await this.generateTokens(user);
