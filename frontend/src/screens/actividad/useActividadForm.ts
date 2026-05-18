@@ -38,15 +38,29 @@ export function useActividadForm(actividadInicial?: Actividad) {
     // Y borra el useEffect completo
     const validarPaso = (paso: number): boolean => {
         const erroresNuevos: Record<string, boolean> = {};
-
+    
         if (paso === 1) {
-            if (!titulo.trim()) erroresNuevos.titulo = true;
+            if (!titulo.trim()) {
+                erroresNuevos.titulo = true;
+            } else if (titulo.trim().length < 3) {
+                erroresNuevos.tituloCorto = true;
+            } else if (titulo.trim().length > 60) {
+                erroresNuevos.tituloLargo = true;
+            }
+    
+            if (descripcion.trim().length > 200) {
+                erroresNuevos.descripcionLarga = true;
+            }
+    
+            if (!categoria) erroresNuevos.categoria = true;
         }
-
+    
         if (paso === 2) {
-            if (!duracion.trim()) erroresNuevos.duracion = true;
+            if (!duracion.trim() || isNaN(Number(duracion)) || Number(duracion) <= 0) {
+                erroresNuevos.duracion = true;
+            }
         }
-
+    
         setErrors(erroresNuevos);
         return Object.keys(erroresNuevos).length === 0;
     };

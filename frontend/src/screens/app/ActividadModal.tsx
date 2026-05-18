@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Actividad } from '../../types/actividades.types';
-import { CATEGORIA_LABEL,STATUS_CONFIG, VERIFICACION_LABEL,PRIORITY_CONFIG} from '../actividad/constants/actividades.cons';
+import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
 
 
 const horaLabel = (isoString: string) => {
@@ -32,9 +32,10 @@ interface Props {
     onClose: () => void;
     onEliminar: (id: string) => Promise<boolean>;
     onEditar: (actividad: Actividad) => void;
+    onTimer: (actividad: Actividad) => void;
 }
 
-export default function ActividadModal({ actividad, visible, onClose, onEliminar, onEditar }: Props) {
+export default function ActividadModal({ actividad, visible, onClose, onEliminar, onEditar, onTimer }: Props) {
     if (!actividad) return null;
 
     const status = STATUS_CONFIG[actividad.status];
@@ -112,10 +113,51 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
                     </View>
 
                     <View style={styles.botones}>
-                        <TouchableOpacity style={styles.btnEditar} onPress={() => { onClose(); onEditar(actividad); }}>
-                            <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />
-                            <Text style={styles.btnEditarText}>Editar</Text>
-                        </TouchableOpacity>
+
+                        {actividad.timerType !== 'none' && actividad.status !== 'completed' && (
+                            <TouchableOpacity
+                                style={styles.btnTimer}
+                                onPress={() => { onClose(); onTimer(actividad); }}
+                            >
+                                <Ionicons name="timer-outline" size={16} color="#fff" />
+                                <Text style={styles.btnTimerText}>Timer</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {(() => {
+                            const hoy = new Date();
+                            const fechaActividad = new Date(actividad.startDatetime);
+
+                            hoy.setHours(0, 0, 0, 0);
+                            const soloFecha = new Date(fechaActividad);
+                            soloFecha.setHours(0, 0, 0, 0);
+
+                            const esHoy = soloFecha.getTime() === hoy.getTime();
+                            const esFuturo = soloFecha.getTime() > hoy.getTime();
+                            const esPasado = soloFecha.getTime() < hoy.getTime();
+
+                            const puedeEditar =
+                                esFuturo ||
+                                (esHoy && actividad.status !== 'in_progress');
+
+                            const razonBloqueo = esPasado
+                                ? 'Ya pasó'
+                                : actividad.status === 'in_progress'
+                                    ? 'En curso'
+                                    : '';
+
+                            return puedeEditar ? (
+                                <TouchableOpacity style={styles.btnEditar} onPress={() => { onClose(); onEditar(actividad); }}>
+                                    <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />
+                                    <Text style={styles.btnEditarText}>Editar</Text>
+                                </TouchableOpacity>
+                            ) : (
+                                <View style={[styles.btnEditar, { opacity: 0.4 }]}>
+                                    <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />
+                                    <Text style={styles.btnEditarText}>{razonBloqueo}</Text>
+                                </View>
+                            );
+                        })()}
 
                         <TouchableOpacity style={styles.btnEliminar} onPress={handleEliminar}>
                             <Ionicons name="trash-outline" size={16} color="#DC2626" />
@@ -223,6 +265,20 @@ const styles = StyleSheet.create({
     botones: {
         flexDirection: 'row',
         gap: 12,
+    }, btnTimer: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        borderRadius: 10,
+        paddingVertical: 12,
+        backgroundColor: '#1FA9A6',
+    },
+    btnTimerText: {
+        color: '#fff',
+        fontWeight: '700',
+        fontSize: 14,
     },
     btnEditar: {
         flex: 1,

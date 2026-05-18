@@ -1,14 +1,17 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeStack from './HomeStack';
 import ProfileScreen from '../screens/app/ProfileScreen';
+import TimerScreen from '../screens/timer/TimerScreen';
 
 const Tab = createBottomTabNavigator();
+const RootStack = createNativeStackNavigator();
 
-export default function TabNavigator() {
+// Tabs igual que antes
+function Tabs() {
     const insets = useSafeAreaInsets();
-
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
@@ -32,5 +35,22 @@ export default function TabNavigator() {
             <Tab.Screen name="Home"    component={HomeStack}     options={{ tabBarLabel: 'Inicio' }} />
             <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Perfil' }} />
         </Tab.Navigator>
+    );
+}
+
+// RootStack envuelve las tabs y el Timer
+export default function TabNavigator() {
+    return (
+        <RootStack.Navigator screenOptions={{ headerShown: false }}>
+            <RootStack.Screen name="Tabs" component={Tabs} />
+            <RootStack.Screen
+                name="Timer"
+                component={TimerScreen}
+                options={{
+                    presentation: 'fullScreenModal', // cubre todo incluyendo tab bar
+                    animation: 'slide_from_bottom',
+                }}
+            />
+        </RootStack.Navigator>
     );
 }

@@ -14,7 +14,7 @@ import { useActividades } from './useActividades';
 import { Actividad } from '../../types/actividades.types';
 import ActividadModal from './ActividadModal';
 import { useEffect } from 'react';
-import { CATEGORIA_LABEL,STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG} from '../actividad/constants/actividades.cons';
+import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
 
 const DIAS_CORTO = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 const MESES = [
@@ -42,9 +42,7 @@ const horaLabel = (isoString: string): string => {
     const d = new Date(isoString);
     const h = d.getHours();
     const m = d.getMinutes();
-    return m === 0
-        ? `${h}:00`
-        : `${h}:${String(m).padStart(2, '0')}`;
+    return m === 0 ? `${h}:00` : `${h}:${String(m).padStart(2, '0')}`;
 };
 
 const duracionLabel = (minutos: number): string => {
@@ -54,20 +52,57 @@ const duracionLabel = (minutos: number): string => {
     return m === 0 ? `${h}h` : `${h}h ${m}min`;
 };
 
+// ── Paleta por prioridad ──────────────────────────────────────────────────────
+const PRIORITY_CARD: Record<string, {
+    bg: string;
+    border: string;
+    title: string;
+    meta: string;
+    dot: string;
+    badgeBg: string;
+    badgeText: string;
+}> = {
+    high: {
+        bg: '#FFF5F5',
+        border: '#EF4444',
+        title: '#B91C1C',
+        meta: '#DC2626',
+        dot: '#EF4444',
+        badgeBg: '#FEE2E2',
+        badgeText: '#B91C1C',
+    },
+    medium: {
+        bg: '#FFFBEB',
+        border: '#F59E0B',
+        title: '#B45309',
+        meta: '#D97706',
+        dot: '#F59E0B',
+        badgeBg: '#FEF3C7',
+        badgeText: '#92400E',
+    },
+    low: {
+        bg: '#F0FDF4',
+        border: '#22C55E',
+        title: '#15803D',
+        meta: '#16A34A',
+        dot: '#22C55E',
+        badgeBg: '#DCFCE7',
+        badgeText: '#15803D',
+    },
+};
 
-function StatusBadge({ status }: { status: Actividad['status'] }) {
+// ── Badge de estado con colores de prioridad ──────────────────────────────────
+function StatusBadge({ status, priority }: { status: Actividad['status']; priority: string }) {
     const cfg = STATUS_CONFIG[status];
+    const pal = PRIORITY_CARD[priority] ?? PRIORITY_CARD.low;
     return (
-        <View style={[styles.badge, { backgroundColor: cfg.bg }]}>
-            <Text style={[styles.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
+        <View style={[styles.badge, { backgroundColor: pal.badgeBg }]}>
+            <Text style={[styles.badgeText, { color: pal.badgeText }]}>{cfg.label}</Text>
         </View>
     );
 }
 
-function MetaDot({ color = '#1FA9A6' }: { color?: string }) {
-    return <View style={[styles.dot, { backgroundColor: color }]} />;
-}
-
+// ── Card de actividad ─────────────────────────────────────────────────────────
 function ActividadCard({
     actividad,
     onPress,
@@ -76,33 +111,42 @@ function ActividadCard({
 }: {
     actividad: Actividad;
     onPress: () => void;
-    onLongPress: ()=> void;
+    onLongPress: () => void;
     expanded: boolean;
 }) {
     const prio = PRIORITY_CONFIG[actividad.priority];
+    const pal = PRIORITY_CARD[actividad.priority] ?? PRIORITY_CARD.low;
 
     return (
         <TouchableOpacity
-            style={[styles.card, expanded && styles.cardExpanded]}
+            style={[
+                styles.card,
+                { backgroundColor: pal.bg, borderColor: pal.border },  // ← borderColor en lugar de borderLeftColor
+                expanded && styles.cardExpanded,
+            ]}
             onPress={onPress}
             onLongPress={onLongPress}
             activeOpacity={0.85}
         >
             <View style={styles.cardTop}>
-                <Text style={styles.cardTitle} numberOfLines={expanded ? undefined : 1}>
+                <Text style={[styles.cardTitle, { color: pal.title }]} numberOfLines={expanded ? undefined : 1}>
                     {actividad.title}
                 </Text>
-                <StatusBadge status={actividad.status} />
+                <StatusBadge status={actividad.status} priority={actividad.priority} />
             </View>
 
             <View style={styles.metaRow}>
-                <Text style={styles.metaText}>{duracionLabel(actividad.estimatedDuration)}</Text>
-                <MetaDot />
-                <Text style={styles.metaText}>{CATEGORIA_LABEL[actividad.category]}</Text>
+                <Text style={[styles.metaText, { color: pal.meta }]}>
+                    {duracionLabel(actividad.estimatedDuration)}
+                </Text>
+                <View style={[styles.dot, { backgroundColor: pal.dot }]} />
+                <Text style={[styles.metaText, { color: pal.meta }]}>
+                    {CATEGORIA_LABEL[actividad.category]}
+                </Text>
                 {actividad.verificationMethod !== 'none' && (
                     <>
-                        <MetaDot />
-                        <Text style={styles.metaText}>
+                        <View style={[styles.dot, { backgroundColor: pal.dot }]} />
+                        <Text style={[styles.metaText, { color: pal.meta }]}>
                             {VERIFICACION_LABEL[actividad.verificationMethod]}
                         </Text>
                     </>
@@ -110,19 +154,19 @@ function ActividadCard({
             </View>
 
             {expanded && (
-                <View style={styles.expandido}>
+                <View style={[styles.expandido, { borderTopColor: pal.border + '33' }]}>
                     <View style={styles.expandidoFila}>
                         <View style={styles.expandidoCol}>
                             <Text style={styles.expandidoLabel}>Prioridad</Text>
-                            <Text style={styles.expandidoLabel}>Verificacion</Text>
+                            <Text style={styles.expandidoLabel}>Verificación</Text>
                             {actividad.xpEarned > 0 && (
                                 <Text style={styles.expandidoLabel}>XP</Text>
                             )}
                         </View>
                         <View style={styles.expandidoCol}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                <Ionicons name="flag" size={12} color={prio.color} />
-                                <Text style={[styles.expandidoValor, { color: prio.color }]}>
+                                <Ionicons name="flag" size={12} color={pal.border} />
+                                <Text style={[styles.expandidoValor, { color: pal.title }]}>
                                     {prio.label}
                                 </Text>
                             </View>
@@ -130,7 +174,7 @@ function ActividadCard({
                                 {VERIFICACION_LABEL[actividad.verificationMethod]}
                             </Text>
                             {actividad.xpEarned > 0 && (
-                                <Text style={[styles.expandidoValor, { color: '#1FA9A6' }]}>
+                                <Text style={[styles.expandidoValor, { color: pal.title }]}>
                                     +{actividad.xpEarned} XP
                                 </Text>
                             )}
@@ -138,7 +182,7 @@ function ActividadCard({
                     </View>
 
                     {actividad.status === 'in_progress' && (
-                        <TouchableOpacity style={styles.btnCompletar}>
+                        <TouchableOpacity style={[styles.btnCompletar, { backgroundColor: pal.border }]}>
                             <Text style={styles.btnCompletarText}>Completar</Text>
                         </TouchableOpacity>
                     )}
@@ -148,19 +192,16 @@ function ActividadCard({
     );
 }
 
-
-
-export default function HomeScreen({ navigation,route }: any) {
+// ── Pantalla principal ────────────────────────────────────────────────────────
+export default function HomeScreen({ navigation, route }: any) {
 
     const [modalActividad, setModalActividad] = useState<Actividad | null>(null);
-
-
-
     const insets = useSafeAreaInsets();
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
-    const semana = useMemo(() => getSemana(new Date()), []);
+    const hoy = useMemo(() => new Date(), []);
+    const semana = useMemo(() => getSemana(hoy), []);
     const { actividades, loading, error, refetch, eliminarActividad, actualizarActividad } = useActividades(selectedDate);
 
     const fechaLarga = `${capitalize(DIAS_LARGO[selectedDate.getDay()])} ${selectedDate.getDate()} de ${MESES[selectedDate.getMonth()]}`;
@@ -173,7 +214,6 @@ export default function HomeScreen({ navigation,route }: any) {
         const actividadActualizada = route?.params?.actividadActualizada;
         if (actividadActualizada) {
             actualizarActividad(actividadActualizada);
-            // Limpia el param para que no se re-ejecute
             navigation.setParams({ actividadActualizada: undefined });
         }
     }, [route?.params?.actividadActualizada]);
@@ -181,45 +221,78 @@ export default function HomeScreen({ navigation,route }: any) {
     return (
         <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
 
-            <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-                <Text style={styles.headerTitle}>Mi Agenda</Text>
+            {/* ── Header ── */}
+            <View style={{ paddingTop: insets.top, backgroundColor: '#fff' }}>
+
+                {/* Título */}
+                <View style={styles.tituloRow}>
+                    <Text style={styles.headerTitle}>
+                        Mi <Text style={{ color: '#1FA9A6' }}>Agenda</Text>
+                    </Text>
+                </View>
                 <Text style={styles.headerSub}>{fechaLarga}</Text>
 
-                <View style={styles.weekRow}>
+                {/* Barra teal con nombres de días */}
+                <View style={styles.diasNombreBar}>
                     {semana.map((dia, i) => {
                         const isSelected = mismoDay(dia, selectedDate);
                         return (
                             <TouchableOpacity
                                 key={i}
-                                style={[styles.dayBtn, isSelected && styles.dayBtnActivo]}
-                                onPress={() => {
-                                    setSelectedDate(dia);
-                                    setExpandedId(null);
-                                }}
+                                style={styles.diaNombreBtn}
+                                onPress={() => { setSelectedDate(dia); setExpandedId(null); }}
                             >
-                                <Text style={[styles.dayNombre, isSelected && styles.dayNombreActivo]}>
+                                <Text style={[styles.diaNombreText, isSelected && styles.diaNombreActivo]}>
                                     {DIAS_CORTO[dia.getDay()]}
                                 </Text>
-                                <Text style={[styles.dayNum, isSelected && styles.dayNumActivo]}>
-                                    {dia.getDate()}
-                                </Text>
-                                <View style={[styles.dayDot, isSelected && styles.dayDotActivo]} />
                             </TouchableOpacity>
                         );
                     })}
                 </View>
+
+                {/* Números de días + indicador */}
+                <View style={styles.diasNumRow}>
+                    {semana.map((dia, i) => {
+                        const isSelected = mismoDay(dia, selectedDate);
+                        const isPast = dia < hoy && !mismoDay(dia, hoy);
+                        const isFuture = dia > hoy && !mismoDay(dia, hoy);
+                        return (
+                            <TouchableOpacity
+                                key={i}
+                                style={styles.diaNumBtn}
+                                onPress={() => { setSelectedDate(dia); setExpandedId(null); }}
+                            >
+                                <Text style={[
+                                    styles.diaNum,
+                                    isSelected && styles.diaNumActivo,
+                                    isPast && styles.diaNumPasado,
+                                ]}>
+                                    {dia.getDate()}
+                                </Text>
+                                {/* Indicador círculo */}
+                                <View style={[
+                                    styles.diaIndicador,
+                                    isSelected && styles.diaIndicadorActivo,
+                                    isPast && styles.diaIndicadorPasado,
+                                    isFuture && styles.diaIndicadorFuturo,
+                                ]} />
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
+
             </View>
 
-            
+            {/* ── Lista ── */}
             <ScrollView
                 style={{ flex: 1 }}
-                contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 12 }}
+                contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 16 }}
                 refreshControl={
                     <RefreshControl refreshing={loading} onRefresh={refetch} tintColor="#1FA9A6" />
                 }
                 showsVerticalScrollIndicator={false}
             >
-                
+                {/* Subtítulo */}
                 <View style={styles.seccionRow}>
                     <Text style={styles.seccionTitulo}>Actividades del día</Text>
                     {actividades.length > 0 && (
@@ -268,14 +341,14 @@ export default function HomeScreen({ navigation,route }: any) {
                                 actividad={act}
                                 expanded={expandedId === act.id}
                                 onPress={() => handleToggleCard(act.id)}
-                                onLongPress={() => setModalActividad(act)}   // ← nuevo
+                                onLongPress={() => setModalActividad(act)}
                             />
                         </View>
                     );
                 })}
-
             </ScrollView>
 
+            {/* FAB */}
             <TouchableOpacity
                 style={[styles.fab, { bottom: insets.bottom + 16 }]}
                 onPress={() => navigation.navigate('CrearActividad')}
@@ -289,78 +362,91 @@ export default function HomeScreen({ navigation,route }: any) {
                 onClose={() => setModalActividad(null)}
                 onEliminar={eliminarActividad}
                 onEditar={(actividad) => navigation.navigate('EditarActividad', { actividad })}
+                onTimer={(actividad) => navigation.navigate('Timer', { actividad })}
             />
         </View>
     );
 }
 
-// ─── estilos ──────────────────────────────────────────────────────────────────
-
+// ─── StyleSheet ───────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
 
-    // ── Header ──
-    header: {
-        backgroundColor: '#fff',
+    // ── Título ──
+    tituloRow: {
         paddingHorizontal: 20,
-        paddingBottom: 0,
-        shadowColor: '#0D4F5C',
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
-        elevation: 3,
+        paddingTop: 12,
     },
     headerTitle: {
-        fontSize: 32,
+        fontSize: 36,
         fontWeight: '900',
         color: '#0D1B3E',
     },
     headerSub: {
         fontSize: 13,
         color: '#888',
-        marginTop: 2,
-        marginBottom: 16,
+        fontStyle: 'italic',
+        paddingHorizontal: 20,
+        marginBottom: 10,
     },
 
-    // ── Week selector ──
-    weekRow: {
+    // ── Barra teal nombres días ──
+    diasNombreBar: {
+        backgroundColor: '#1FA9A6',
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingBottom: 0,
+        paddingVertical: 8,
+        paddingHorizontal: 8,
     },
-    dayBtn: {
+    diaNombreBtn: {
         flex: 1,
         alignItems: 'center',
-        paddingVertical: 10,
-        borderRadius: 0,
-        gap: 4,
     },
-    dayBtnActivo: {
-        borderBottomWidth: 3,
-        borderBottomColor: '#1FA9A6',
-    },
-    dayNombre: {
+    diaNombreText: {
         fontSize: 11,
-        fontWeight: '600',
-        color: '#888',
+        fontWeight: '700',
+        color: 'rgba(255,255,255,0.7)',
     },
-    dayNombreActivo: {
-        color: '#1FA9A6',
+    diaNombreActivo: {
+        color: '#fff',
     },
-    dayNum: {
+
+    // ── Fila números días ──
+    diasNumRow: {
+        flexDirection: 'row',
+        backgroundColor: '#fff',
+        paddingVertical: 10,
+        paddingHorizontal: 8,
+    },
+    diaNumBtn: {
+        flex: 1,
+        alignItems: 'center',
+        gap: 6,
+    },
+    diaNum: {
         fontSize: 16,
         fontWeight: '700',
         color: '#333',
     },
-    dayNumActivo: {
+    diaNumActivo: {
         color: '#1FA9A6',
+        fontWeight: '900',
     },
-    dayDot: {
-        width: 5,
-        height: 5,
-        borderRadius: 3,
+    diaNumPasado: {
+        color: '#bbb',
+    },
+    diaIndicador: {
+        width: 7,
+        height: 7,
+        borderRadius: 4,
         backgroundColor: '#d0eef0',
     },
-    dayDotActivo: {
+    diaIndicadorActivo: {
         backgroundColor: '#1FA9A6',
+    },
+    diaIndicadorPasado: {
+        backgroundColor: '#ddd',
+    },
+    diaIndicadorFuturo: {
+        backgroundColor: '#b0e0e1',
     },
 
     // ── Sección ──
@@ -409,18 +495,19 @@ const styles = StyleSheet.create({
 
     // ── Card actividad ──
     card: {
-        backgroundColor: '#fff',
         borderRadius: 14,
+        borderWidth: 1.5,          // ← borde en todos lados
+        borderColor: '#1FA9A6',    // ← default, se sobreescribe inline
         padding: 14,
         marginBottom: 10,
         shadowColor: '#0D4F5C',
-        shadowOpacity: 0.05,
+        shadowOpacity: 0.06,
         shadowRadius: 8,
         elevation: 2,
     },
     cardExpanded: {
-        borderLeftWidth: 3,
-        borderLeftColor: '#1FA9A6',
+        elevation: 4,
+        shadowOpacity: 0.1,
     },
     cardTop: {
         flexDirection: 'row',
@@ -433,10 +520,9 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 15,
         fontWeight: '700',
-        color: '#0D1B3E',
     },
 
-    // ── Badge estado ──
+    // ── Badge ──
     badge: {
         borderRadius: 10,
         paddingHorizontal: 8,
@@ -456,7 +542,6 @@ const styles = StyleSheet.create({
     },
     metaText: {
         fontSize: 12,
-        color: '#666',
     },
     dot: {
         width: 4,
@@ -468,7 +553,6 @@ const styles = StyleSheet.create({
     expandido: {
         marginTop: 12,
         borderTopWidth: 1,
-        borderTopColor: '#e8f7f7',
         paddingTop: 12,
         gap: 10,
     },
@@ -489,7 +573,6 @@ const styles = StyleSheet.create({
         color: '#333',
     },
     btnCompletar: {
-        backgroundColor: '#1FA9A6',
         borderRadius: 8,
         paddingVertical: 10,
         alignItems: 'center',
@@ -501,7 +584,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
 
-    // ── Empty state ──
+    // ── Empty ──
     emptyBox: {
         alignItems: 'center',
         marginTop: 60,

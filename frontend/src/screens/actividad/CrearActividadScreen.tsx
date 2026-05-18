@@ -14,7 +14,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { validarFechaHora } from './utils/fecha';
 import { useActividadForm } from './useActividadForm';
-import { CATEGORIAS, PRIORIDADES,TIMER_TYPES, VERIFICACIONES } from './constants/actividades.cons';
+import { CATEGORIAS, PRIORIDADES, TIMER_TYPES, VERIFICACIONES } from './constants/actividades.cons';
 
 
 export default function CrearActividadScreen({ navigation }: any) {
@@ -74,10 +74,10 @@ export default function CrearActividadScreen({ navigation }: any) {
     return (
         <View style={{ flex: 1, backgroundColor: '#FFFF' }}>
 
-         
+
             <View style={{ height: insets.top, backgroundColor: '#FFFF' }} />
 
-           
+
             <View style={styles.headerCard}>
                 <View style={styles.topRow}>
                     <TouchableOpacity
@@ -161,10 +161,20 @@ export default function CrearActividadScreen({ navigation }: any) {
                                     placeholder=""
                                     placeholderTextColor="#bbb"
                                 />
+
                             </View>
+                            <Text style={{ fontSize: 11, color: titulo.length > 60 ? '#EF4444' : '#aaa', textAlign: 'right', marginTop: -10, marginBottom: 10 }}>
+                                {titulo.length}/60
+                            </Text>
+                            {errors.tituloCorto && (
+                                <Text style={styles.errorInline}>⚠️ El nombre debe tener al menos 3 caracteres</Text>
+                            )}
+                            {errors.tituloLargo && (
+                                <Text style={styles.errorInline}>⚠️ El nombre no puede tener más de 60 caracteres</Text>
+                            )}
 
                             <Text style={styles.label}>Descripción</Text>
-                            <View style={styles.inputWrapper}>
+                            <View style={[styles.inputWrapper, errors.descripcionLarga && styles.inputError]}>
                                 <TextInput
                                     style={[styles.input, { height: 90, textAlignVertical: 'top' }]}
                                     value={descripcion}
@@ -174,6 +184,12 @@ export default function CrearActividadScreen({ navigation }: any) {
                                     multiline
                                 />
                             </View>
+                            {errors.descripcionLarga && (
+                                <Text style={styles.errorInline}>⚠️ La descripción no puede tener más de 200 caracteres</Text>
+                            )}
+                            <Text style={{ fontSize: 11, color: descripcion.length > 200 ? '#EF4444' : '#aaa', textAlign: 'right', marginTop: -10, marginBottom: 10 }}>
+                                {descripcion.length}/200
+                            </Text>
 
                             <Text style={styles.label}>Categoria</Text>
                             <View style={[styles.inputWrapper, errors.categoria && styles.inputError]}>
@@ -297,7 +313,7 @@ export default function CrearActividadScreen({ navigation }: any) {
                         </View>
                     )}
 
-                 
+
                     {pasoActual === 3 && (
                         <View>
                             <Text style={styles.label}>Prioridad</Text>
@@ -358,7 +374,7 @@ export default function CrearActividadScreen({ navigation }: any) {
                         <Text style={styles.errorHint}>* Completa los campos requeridos</Text>
                     )}
 
-                    
+
                     <View style={styles.botones}>
                         {pasoActual > 1 ? (
                             <TouchableOpacity style={styles.btnSecundario} onPress={handleAtras}>
@@ -404,7 +420,7 @@ const styles = StyleSheet.create({
         paddingTop: 10,
         paddingBottom: 20,
 
-        marginBottom: 12,      
+        marginBottom: 12,
     },
     topRow: {
         flexDirection: 'row',
@@ -448,7 +464,7 @@ const styles = StyleSheet.create({
     stepsRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',   
+        justifyContent: 'center',
         marginBottom: 4,
     },
     stepItem: {
