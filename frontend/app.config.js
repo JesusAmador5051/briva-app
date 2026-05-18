@@ -32,7 +32,7 @@ export default {
         "@react-native-community/datetimepicker"
       ],
       extra: {
-        apiUrl: "http://192.168.1.77:3000/api"
+        apiUrl: "http://10.41.44.121:3000/api"
       }
     }
   };
