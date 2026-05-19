@@ -22,7 +22,8 @@ export default {
       },
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
-      package: "com.andy.palma.BRIVA",
+      package: "com.briva.app",
+      googleServicesFile: "./google-services.json"
     },
     web: {
       favicon: "./assets/icono.png",
