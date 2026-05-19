@@ -3,7 +3,7 @@ import {
     UserConfig,
     UpdateConfigDto,
     UpdateRoutineModeDto,
-    UpdateBlockedAppsDto,
+    BlockedAppItemDto,
     RoutineMode,
     BlockedApp,
 } from '../types/config.types';
@@ -28,10 +28,11 @@ export const updateRoutineMode = async (routineMode: RoutineMode): Promise<void>
 };
 
 export const getBlockedApps = async (): Promise<BlockedApp[]> => {
-    const response = await api.get('/config/bloqueo');
-    return response.data.apps ?? response.data;
+    const response = await api.get<BlockedApp[]>('/config/bloqueo');
+    return response.data;
 };
 
-export const updateBlockedApps = async (apps: BlockedApp[]): Promise<void> => {
-    await api.put('/config/bloqueo', { apps });
+export const updateBlockedApps = async (apps: BlockedAppItemDto[]): Promise<BlockedApp[]> => {
+    const response = await api.put<BlockedApp[]>('/config/bloqueo', { apps });
+    return response.data;
 };
