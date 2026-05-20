@@ -4,13 +4,13 @@ import {
     Text,
     TouchableOpacity,
     StyleSheet,
-    Alert,
     ScrollView,
+    Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { Actividad } from '../../types/actividades.types';
 import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
-
 
 const horaLabel = (isoString: string) => {
     const d = new Date(isoString);
@@ -36,137 +36,171 @@ interface Props {
 }
 
 export default function ActividadModal({ actividad, visible, onClose, onEliminar, onEditar, onTimer }: Props) {
+
+    const [modalEliminar, setModalEliminar] = useState(false);   // ← nuevo
+
     if (!actividad) return null;
 
     const status = STATUS_CONFIG[actividad.status];
     const prio = PRIORITY_CONFIG[actividad.priority];
 
-    const handleEliminar = () => {
-        Alert.alert(
-            'Eliminar actividad',
-            `¿Seguro que quieres eliminar "${actividad.title}"?`,
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Eliminar',
-                    style: 'destructive',
-                    onPress: async () => {
-                        const ok = await onEliminar(actividad.id);
-                        if (ok) onClose();
-                        else Alert.alert('Error', 'No se pudo eliminar la actividad');
-                    },
-                },
-            ]
-        );
+    const handleEliminar = async () => {
+        const ok = await onEliminar(actividad.id);
+        if (ok) {
+            setModalEliminar(false);
+            onClose();
+        }
     };
 
     return (
-        <Modal
-            visible={visible}
-            animationType="slide"
-            transparent
-            onRequestClose={onClose}
-        >
-            <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose} />
+        <>
+            <Modal
+                visible={visible}
+                animationType="slide"
+                transparent
+                onRequestClose={onClose}
+            >
+                <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose} />
 
-            <View style={styles.sheet}>
-                <View style={styles.handle} />
+                <View style={styles.sheet}>
+                    <View style={styles.handle} />
 
-                <View style={styles.modalHeader}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.modalTitulo}>{actividad.title}</Text>
-                        <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
-                            <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
+                    <View style={styles.modalHeader}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.modalTitulo}>{actividad.title}</Text>
+                            <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+                                <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
+                            </View>
                         </View>
-                    </View>
-                    <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                        <Ionicons name="close" size={22} color="#888" />
-                    </TouchableOpacity>
-                </View>
-
-                <ScrollView showsVerticalScrollIndicator={false}>
-                    {actividad.description ? (
-                        <Text style={styles.descripcion}>{actividad.description}</Text>
-                    ) : null}
-
-                    <View style={styles.grid}>
-                        <DetalleItem icon="time-outline" label="Hora" value={horaLabel(actividad.startDatetime)} />
-                        <DetalleItem icon="hourglass-outline" label="Duración" value={duracionLabel(actividad.estimatedDuration)} />
-                        <DetalleItem icon="grid-outline" label="Categoría" value={CATEGORIA_LABEL[actividad.category]} />
-                        <DetalleItem
-                            icon="flag-outline"
-                            label="Prioridad"
-                            value={prio.label}
-                            valueColor={prio.color}
-                        />
-                        <DetalleItem icon="camera-outline" label="Verificación" value={VERIFICACION_LABEL[actividad.verificationMethod]} />
-                        {actividad.xpEarned > 0 && (
-                            <DetalleItem icon="star-outline" label="XP ganado" value={`+${actividad.xpEarned} XP`} valueColor="#1FA9A6" />
-                        )}
-                        {actividad.pomodoroConfig && (
-                            <DetalleItem
-                                icon="timer-outline"
-                                label="Pomodoro"
-                                value={`${actividad.pomodoroConfig.workMinutes}min trabajo · ${actividad.pomodoroConfig.cyclesBeforeLongBreak} ciclos`}
-                            />
-                        )}
-                    </View>
-
-                    <View style={styles.botones}>
-
-                        {actividad.timerType !== 'none' && actividad.status !== 'completed' && (
-                            <TouchableOpacity
-                                style={styles.btnTimer}
-                                onPress={() => { onClose(); onTimer(actividad); }}
-                            >
-                                <Ionicons name="timer-outline" size={16} color="#fff" />
-                                <Text style={styles.btnTimerText}>Timer</Text>
-                            </TouchableOpacity>
-                        )}
-
-                        {(() => {
-                            const hoy = new Date();
-                            const fechaActividad = new Date(actividad.startDatetime);
-
-                            hoy.setHours(0, 0, 0, 0);
-                            const soloFecha = new Date(fechaActividad);
-                            soloFecha.setHours(0, 0, 0, 0);
-
-                            const esHoy = soloFecha.getTime() === hoy.getTime();
-                            const esFuturo = soloFecha.getTime() > hoy.getTime();
-                            const esPasado = soloFecha.getTime() < hoy.getTime();
-
-                            const puedeEditar =
-                                esFuturo ||
-                                (esHoy && actividad.status !== 'in_progress');
-
-                            const razonBloqueo = esPasado
-                                ? 'Ya pasó'
-                                : actividad.status === 'in_progress'
-                                    ? 'En curso'
-                                    : '';
-
-                            return puedeEditar ? (
-                                <TouchableOpacity style={styles.btnEditar} onPress={() => { onClose(); onEditar(actividad); }}>
-                                    <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />
-                                    <Text style={styles.btnEditarText}>Editar</Text>
-                                </TouchableOpacity>
-                            ) : (
-                                <View style={[styles.btnEditar, { opacity: 0.4 }]}>
-                                    <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />
-                                    <Text style={styles.btnEditarText}>{razonBloqueo}</Text>
-                                </View>
-                            );
-                        })()}
-
-                        <TouchableOpacity style={styles.btnEliminar} onPress={handleEliminar}>
-                            <Ionicons name="trash-outline" size={16} color="#DC2626" />
-                            <Text style={styles.btnEliminarText}>Eliminar</Text>
+                        <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                            <Ionicons name="close" size={22} color="#888" />
                         </TouchableOpacity>
                     </View>
-                </ScrollView>
-            </View>
-        </Modal>
+
+                    <ScrollView showsVerticalScrollIndicator={false}>
+                        {actividad.description ? (
+                            <Text style={styles.descripcion}>{actividad.description}</Text>
+                        ) : null}
+
+                        <View style={styles.grid}>
+                            <DetalleItem icon="time-outline" label="Hora" value={horaLabel(actividad.startDatetime)} />
+                            <DetalleItem icon="hourglass-outline" label="Duración" value={duracionLabel(actividad.estimatedDuration)} />
+                            <DetalleItem icon="grid-outline" label="Categoría" value={CATEGORIA_LABEL[actividad.category]} />
+                            <DetalleItem icon="flag-outline" label="Prioridad" value={prio.label} valueColor={prio.color} />
+                            <DetalleItem icon="camera-outline" label="Verificación" value={VERIFICACION_LABEL[actividad.verificationMethod]} />
+                            {actividad.xpEarned > 0 && (
+                                <DetalleItem icon="star-outline" label="XP ganado" value={`+${actividad.xpEarned} XP`} valueColor="#1FA9A6" />
+                            )}
+                            {actividad.pomodoroConfig && (
+                                <DetalleItem
+                                    icon="timer-outline"
+                                    label="Pomodoro"
+                                    value={`${actividad.pomodoroConfig.workMinutes}min trabajo · ${actividad.pomodoroConfig.cyclesBeforeLongBreak} ciclos`}
+                                />
+                            )}
+                        </View>
+
+                        <View style={styles.botones}>
+
+                            {actividad.timerType !== 'none' && actividad.status !== 'completed' && (
+                                <TouchableOpacity
+                                    style={styles.btnTimer}
+                                    onPress={() => { onClose(); onTimer(actividad); }}
+                                >
+                                    <Ionicons name="timer-outline" size={16} color="#fff" />
+                                    <Text style={styles.btnTimerText}>Timer</Text>
+                                </TouchableOpacity>
+                            )}
+
+                            {(() => {
+                                const hoy = new Date();
+                                const fechaActividad = new Date(actividad.startDatetime);
+                                hoy.setHours(0, 0, 0, 0);
+                                const soloFecha = new Date(fechaActividad);
+                                soloFecha.setHours(0, 0, 0, 0);
+
+                                const esHoy = soloFecha.getTime() === hoy.getTime();
+                                const esFuturo = soloFecha.getTime() > hoy.getTime();
+                                const esPasado = soloFecha.getTime() < hoy.getTime();
+
+                                const puedeEditar =
+                                    esFuturo ||
+                                    (esHoy && actividad.status !== 'in_progress');
+
+                                const razonBloqueo = esPasado
+                                    ? 'Ya pasó'
+                                    : actividad.status === 'in_progress'
+                                        ? 'En curso'
+                                        : '';
+
+                                return puedeEditar ? (
+                                    <TouchableOpacity style={styles.btnEditar} onPress={() => { onClose(); onEditar(actividad); }}>
+                                        <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />
+                                        <Text style={styles.btnEditarText}>Editar</Text>
+                                    </TouchableOpacity>
+                                ) : (
+                                    <View style={[styles.btnEditar, { opacity: 0.4 }]}>
+                                        <Ionicons name="pencil-outline" size={16} color="#1FA9A6" />
+                                        <Text style={styles.btnEditarText}>{razonBloqueo}</Text>
+                                    </View>
+                                );
+                            })()}
+
+                            {/* ← abre el modal en lugar del Alert */}
+                            <TouchableOpacity style={styles.btnEliminar} onPress={() => setModalEliminar(true)}>
+                                <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                                <Text style={styles.btnEliminarText}>Eliminar</Text>
+                            </TouchableOpacity>
+
+                        </View>
+                    </ScrollView>
+                </View>
+            </Modal>
+
+            {/* ── Modal de confirmación de eliminación ── */}
+            <Modal
+                visible={modalEliminar}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setModalEliminar(false)}
+            >
+                <TouchableOpacity
+                    style={styles.deleteOverlay}
+                    activeOpacity={1}
+                    onPress={() => setModalEliminar(false)}
+                />
+
+                <View style={styles.deleteCard}>
+
+                    <Text style={styles.deleteTitulo}>Eliminar actividad</Text>
+
+                    {/* Caja de advertencia */}
+                    <View style={styles.deleteWarningBox}>
+                        <Ionicons name="warning-outline" size={20} color="#F59E0B" />
+                        <Text style={styles.deleteWarningText}>
+                            ¿Eliminar{' '}
+                            <Text style={styles.deleteNombreActividad}>"{actividad.title}"</Text>
+                            ?, esta acción no se podrá deshacer.
+                        </Text>
+                    </View>
+
+                    <Image
+                        source={require('../../../assets/delte.png')}
+                        style={styles.deleteImagen}
+                        resizeMode="contain"
+                    />
+
+                    <TouchableOpacity style={styles.btnDeleteConfirmar} onPress={handleEliminar}>
+                        <Text style={styles.btnDeleteConfirmarText}>Eliminar</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.btnDeleteCancelar} onPress={() => setModalEliminar(false)}>
+                        <Text style={styles.btnDeleteCancelarText}>Cancelar</Text>
+                    </TouchableOpacity>
+
+                </View>
+            </Modal>
+        </>
     );
 }
 
@@ -265,7 +299,8 @@ const styles = StyleSheet.create({
     botones: {
         flexDirection: 'row',
         gap: 12,
-    }, btnTimer: {
+    },
+    btnTimer: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
@@ -313,5 +348,86 @@ const styles = StyleSheet.create({
         color: '#DC2626',
         fontWeight: '700',
         fontSize: 14,
+    },
+
+    // ── Modal eliminar ──
+    deleteOverlay: {
+        position: 'absolute',
+        top: 0, left: 0, right: 0, bottom: 0,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+    },
+    deleteCard: {
+        position: 'absolute',
+        top: '18%',
+        left: 32,
+        right: 32,
+        backgroundColor: '#fff',
+        borderRadius: 24,
+        padding: 24,
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOpacity: 0.25,
+        shadowRadius: 20,
+        elevation: 12,
+    },
+    deleteTitulo: {
+        fontSize: 24,
+        fontWeight: '900',
+        color: '#0D1B3E',
+        marginBottom: 14,
+        textAlign: 'center',
+    },
+    deleteWarningBox: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        backgroundColor: '#FEF2F2',
+        borderRadius: 12,
+        padding: 12,
+        gap: 8,
+        marginBottom: 16,
+        width: '100%',
+        borderWidth: 1.5,        // ← nuevo
+        borderColor: '#FECACA',  // ← nuevo, rojo suave
+    },
+    deleteWarningText: {
+        flex: 1,
+        fontSize: 13,
+        color: '#333',
+        lineHeight: 20,
+    },
+    deleteNombreActividad: {
+        fontWeight: '800',
+        color: '#333',
+    },
+    deleteImagen: {
+        width: 100,
+        height: 100,
+        marginBottom: 20,
+    },
+    btnDeleteConfirmar: {
+        width: '100%',
+        backgroundColor: '#C85E02',
+        borderRadius: 12,
+        paddingVertical: 14,
+        alignItems: 'center',
+        marginBottom: 10,
+    },
+    btnDeleteConfirmarText: {
+        color: '#fff',
+        fontWeight: '800',
+        fontSize: 15,
+    },
+    btnDeleteCancelar: {
+        width: '100%',
+        backgroundColor: '#E8FFFF',
+        borderRadius: 12,
+        paddingVertical: 14,
+        alignItems: 'center',
+    },
+    btnDeleteCancelarText: {
+        color: '#1FA9A6',
+        fontWeight: '700',
+        fontSize: 15,
+        shadowColor: '#333'
     },
 });

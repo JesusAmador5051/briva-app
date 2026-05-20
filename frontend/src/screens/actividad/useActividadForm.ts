@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import { createActividad, updateActividad } from '../../api/actividades';
 import { Actividad } from '../../types/actividades.types';
 import { useConfigStore } from '../../store/configStore';
+import { formatearFechaLocal } from './utils/fecha';
+
 
 export function useActividadForm(actividadInicial?: Actividad) {
 
@@ -81,8 +83,7 @@ export function useActividadForm(actividadInicial?: Actividad) {
         const payload = {
             title: titulo.trim(),
             description: descripcion.trim(),
-            startDatetime: fechaHora.toISOString(),
-            estimatedDuration: Number(duracion),
+            startDatetime: formatearFechaLocal(fechaHora),            estimatedDuration: Number(duracion),
             priority: prioridad,
             category: categoria,
             verificationMethod: verificacion,

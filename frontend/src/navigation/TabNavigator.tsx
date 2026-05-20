@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeStack from './HomeStack';
 import ProfileScreen from '../screens/app/ProfileScreen';
 import TimerScreen from '../screens/timer/TimerScreen';
+import BlockedAppsScreen from '../screens/config/BlockedAppsScreen';
 
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
@@ -26,13 +27,13 @@ function Tabs() {
                 },
                 tabBarIcon: ({ focused, color, size }) => {
                     let iconName: any;
-                    if (route.name === 'Home')    iconName = focused ? 'home'   : 'home-outline';
+                    if (route.name === 'Home') iconName = focused ? 'home' : 'home-outline';
                     if (route.name === 'Profile') iconName = focused ? 'person' : 'person-outline';
                     return <Ionicons name={iconName} size={size} color={color} />;
                 },
             })}
         >
-            <Tab.Screen name="Home"    component={HomeStack}     options={{ tabBarLabel: 'Inicio' }} />
+            <Tab.Screen name="Home" component={HomeStack} options={{ tabBarLabel: 'Inicio' }} />
             <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Perfil' }} />
         </Tab.Navigator>
     );
@@ -49,6 +50,13 @@ export default function TabNavigator() {
                 options={{
                     presentation: 'fullScreenModal', // cubre todo incluyendo tab bar
                     animation: 'slide_from_bottom',
+                }}
+            />
+            <RootStack.Screen
+                name="BlockedApps"
+                component={BlockedAppsScreen}
+                options={{
+                    animation: 'slide_from_right',
                 }}
             />
         </RootStack.Navigator>
