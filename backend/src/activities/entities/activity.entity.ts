@@ -133,6 +133,9 @@ export class Activity {
   @Column({ name: 'pomodoro_config', type: 'jsonb', nullable: true })
   pomodoroConfig!: PomodoroConfig | null;
 
+  @Column({ name: 'notified_at', type: 'timestamptz', nullable: true })
+  notifiedAt!: Date | null;
+
   @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
   completedAt!: Date | null;
 

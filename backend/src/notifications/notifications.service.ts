@@ -1,6 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, In } from 'typeorm';
+import {
+  Repository,
+  MoreThanOrEqual,
+  LessThan,
+  And,
+  In,
+  IsNull,
+} from 'typeorm';
 import { DeviceToken } from './entities/device-token.entity';
 import { NotificationConfig } from '../config/entities/notification-config.entity';
 import {
@@ -46,11 +53,14 @@ export class NotificationsService {
   // GESTIÓN DE TOKENS
 
   async registerToken(userId: string, dto: RegisterTokenDto): Promise<void> {
-    // Upsert por token: si ya existe lo actualiza, si no lo crea
-    await this.deviceTokenRepo.upsert(
-      { userId, token: dto.token, platform: dto.platform },
-      { conflictPaths: ['token'] },
-    );
+    // Eliminar tokens anteriores del mismo usuario y plataforma
+    await this.deviceTokenRepo.delete({ userId, platform: dto.platform });
+
+    await this.deviceTokenRepo.save({
+      userId,
+      token: dto.token,
+      platform: dto.platform,
+    });
   }
 
   async removeToken(userId: string, dto: DeleteTokenDto): Promise<void> {
@@ -60,7 +70,6 @@ export class NotificationsService {
   // LÓGICA DE NEGOCIO (llamable desde cron o futuro worker)
 
   async sendUpcomingReminders(): Promise<void> {
-    // Obtener todas las configs activas con recordatorio de próximas actividades
     const configs = await this.notificationConfigRepo.find({
       where: { globalEnabled: true, notifyUpcoming: true },
     });
@@ -69,18 +78,19 @@ export class NotificationsService {
 
     const now = new Date();
     now.setSeconds(0, 0);
+
     for (const config of configs) {
       const windowStart = new Date(
         now.getTime() + config.anticipationMinutes * 60 * 1000,
       );
-      // Ventana de 1 minuto para que el cron de cada minuto no dispare doble
       const windowEnd = new Date(windowStart.getTime() + 60 * 1000);
 
       const activities = await this.activityRepo.find({
         where: {
           userId: config.userId,
           status: ActivityStatus.PENDING,
-          startDatetime: Between(windowStart, windowEnd),
+          startDatetime: And(MoreThanOrEqual(windowStart), LessThan(windowEnd)),
+          notifiedAt: IsNull(), // solo actividades que aún no fueron notificadas
         },
       });
 
@@ -92,6 +102,9 @@ export class NotificationsService {
           body: `"${activity.title}" comienza en ${config.anticipationMinutes} minutos`,
           data: { activityId: activity.id, type: 'upcoming' },
         });
+
+        // Marcar como notificada para que el cron no la vuelva a agarrar
+        await this.activityRepo.update(activity.id, { notifiedAt: new Date() });
       }
     }
   }
