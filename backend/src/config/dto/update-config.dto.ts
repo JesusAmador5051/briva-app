@@ -5,11 +5,13 @@ import {
   IsEnum,
   IsInt,
   IsOptional,
+  IsTimeZone,
   Max,
   Min,
   ValidateNested,
 } from 'class-validator';
 import type { RoutineMode } from '../../users/entities/user.entity';
+import { UpdateNotificationConfigDto } from './update-notification-config.dto';
 
 class PomodoroDefaultsDto {
   @ApiPropertyOptional({ example: 25, minimum: 1, maximum: 120 })
@@ -59,4 +61,15 @@ export class UpdateConfigDto {
   @Type(() => PomodoroDefaultsDto)
   @IsOptional()
   pomodoroDefaults?: PomodoroDefaultsDto;
+
+  @ApiPropertyOptional({ example: 'America/Tijuana' })
+  @IsTimeZone({ message: 'La zona horaria no es válida' })
+  @IsOptional()
+  timezone?: string;
+
+  @ApiPropertyOptional({ type: UpdateNotificationConfigDto })
+  @ValidateNested()
+  @Type(() => UpdateNotificationConfigDto)
+  @IsOptional()
+  notifications?: UpdateNotificationConfigDto;
 }

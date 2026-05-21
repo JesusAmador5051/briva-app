@@ -1,0 +1,6 @@
+<resources>
+  <string name="app_name">BRIVA</string>
+  <string name="accessibility_service_description">Briva necesita acceso de accesibilidad para bloquear aplicaciones</string>
+  <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
+  <string name="expo_splash_screen_status_bar_translucent" translatable="false">false</string>
+</resources>

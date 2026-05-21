@@ -6,9 +6,13 @@ import { SupabaseStorageService } from '../common/services/supabase-storage.serv
 import { VerificationAttempt } from './entities/verification-attempt.entity';
 import { VerificationController } from './verification.controller';
 import { VerificationService } from './verification.service';
+import { GamificationModule } from '../gamification/gamification.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([VerificationAttempt, Activity])],
+  imports: [
+    TypeOrmModule.forFeature([VerificationAttempt, Activity]),
+    GamificationModule,
+  ],
   controllers: [VerificationController],
   providers: [VerificationService, GeminiService, SupabaseStorageService],
 })

@@ -36,7 +36,7 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders
+# generated native folders (se regeneran con npx expo prebuild)
 /ios
 /android
 

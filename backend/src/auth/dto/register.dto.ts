@@ -1,8 +1,10 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
   IsNotEmpty,
+  IsOptional,
   IsString,
+  IsTimeZone,
   Matches,
   MaxLength,
   MinLength,
@@ -38,4 +40,10 @@ export class RegisterDto {
   @IsString({ message: 'La confirmación debe ser texto' })
   @IsNotEmpty({ message: 'La confirmación de contraseña es obligatoria' })
   confirmPassword!: string;
+
+  // Zona horaria del dispositivo del usuario
+  @ApiPropertyOptional({ example: 'America/Tijuana' })
+  @IsTimeZone({ message: 'La zona horaria no es válida' })
+  @IsOptional()
+  timezone?: string;
 }

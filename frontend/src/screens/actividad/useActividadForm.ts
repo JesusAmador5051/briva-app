@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import { createActividad, updateActividad } from '../../api/actividades';
 import { Actividad } from '../../types/actividades.types';
 import { useConfigStore } from '../../store/configStore';
+import { formatearFechaLocal } from './utils/fecha';
+
 
 export function useActividadForm(actividadInicial?: Actividad) {
 
@@ -38,15 +40,29 @@ export function useActividadForm(actividadInicial?: Actividad) {
     // Y borra el useEffect completo
     const validarPaso = (paso: number): boolean => {
         const erroresNuevos: Record<string, boolean> = {};
-
+    
         if (paso === 1) {
-            if (!titulo.trim()) erroresNuevos.titulo = true;
+            if (!titulo.trim()) {
+                erroresNuevos.titulo = true;
+            } else if (titulo.trim().length < 3) {
+                erroresNuevos.tituloCorto = true;
+            } else if (titulo.trim().length > 60) {
+                erroresNuevos.tituloLargo = true;
+            }
+    
+            if (descripcion.trim().length > 200) {
+                erroresNuevos.descripcionLarga = true;
+            }
+    
+            if (!categoria) erroresNuevos.categoria = true;
         }
-
+    
         if (paso === 2) {
-            if (!duracion.trim()) erroresNuevos.duracion = true;
+            if (!duracion.trim() || isNaN(Number(duracion)) || Number(duracion) <= 0) {
+                erroresNuevos.duracion = true;
+            }
         }
-
+    
         setErrors(erroresNuevos);
         return Object.keys(erroresNuevos).length === 0;
     };
@@ -67,8 +83,7 @@ export function useActividadForm(actividadInicial?: Actividad) {
         const payload = {
             title: titulo.trim(),
             description: descripcion.trim(),
-            startDatetime: fechaHora.toISOString(),
-            estimatedDuration: Number(duracion),
+            startDatetime: formatearFechaLocal(fechaHora),            estimatedDuration: Number(duracion),
             priority: prioridad,
             category: categoria,
             verificationMethod: verificacion,

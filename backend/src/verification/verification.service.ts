@@ -24,6 +24,7 @@ import {
   VerificationAttempt,
   XpBreakdown,
 } from './entities/verification-attempt.entity';
+import { GamificationService } from '../gamification/gamification.service';
 
 // Minutos de espera por modo en desbloqueo manual
 const MANUAL_UNLOCK_WAIT: Record<RoutineMode, number> = {
@@ -46,6 +47,7 @@ export class VerificationService {
     private readonly attemptRepo: Repository<VerificationAttempt>,
     private readonly geminiService: GeminiService,
     private readonly storageService: SupabaseStorageService,
+    private readonly gamificationService: GamificationService,
   ) {}
 
   // VERIFICACION POR FOTO //
@@ -342,6 +344,9 @@ export class VerificationService {
       xpEarned: xpBreakdown.total,
       photoUrl: attempt.photoUrl ?? undefined,
     });
+
+    // Aplica XP al usuario y evalúa racha una vez persistida la actividad
+    await this.gamificationService.applyXp(user, xpBreakdown);
   }
 
   private calculateXp(

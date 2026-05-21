@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { BlockedApp } from './entities/blocked-app.entity';
+import { NotificationConfig } from './entities/notification-config.entity';
 import { UpdateConfigDto } from './dto/update-config.dto';
 import { UpdateRoutineModeDto } from './dto/update-routine-mode.dto';
 import { BlockedAppItemDto } from './dto/blocked-app.dto';
@@ -16,21 +17,51 @@ export class ConfigService {
     @InjectRepository(BlockedApp)
     private readonly blockedAppsRepository: Repository<BlockedApp>,
 
+    @InjectRepository(NotificationConfig)
+    private readonly notificationConfigRepository: Repository<NotificationConfig>,
+
     private readonly dataSource: DataSource,
   ) {}
+
+  // Inicialización perezosa: crea la config con defaults si no existe
+  private async findOrCreateNotificationConfig(
+    userId: string,
+  ): Promise<NotificationConfig> {
+    let config = await this.notificationConfigRepository.findOne({
+      where: { userId },
+    });
+
+    if (!config) {
+      config = this.notificationConfigRepository.create({ userId });
+      await this.notificationConfigRepository.save(config);
+    }
+
+    return config;
+  }
 
   async getConfig(userId: string) {
     const user = await this.usersRepository.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
+    const notifConfig = await this.findOrCreateNotificationConfig(userId);
+
     return {
       routineMode: user.routineMode,
       rewardsEnabled: user.rewardsEnabled,
+      timezone: user.timezone,
       pomodoroDefaults: {
         workMinutes: user.pomodoroWorkMinutes,
         shortBreakMinutes: user.pomodoroShortBreak,
         longBreakMinutes: user.pomodoroLongBreak,
         cycles: user.pomodoroCycles,
+      },
+      notifications: {
+        globalEnabled: notifConfig.globalEnabled,
+        notifyUpcoming: notifConfig.notifyUpcoming,
+        notifyOverdue: notifConfig.notifyOverdue,
+        anticipationMinutes: notifConfig.anticipationMinutes,
+        silenceStart: notifConfig.silenceStart,
+        silenceEnd: notifConfig.silenceEnd,
       },
     };
   }
@@ -39,9 +70,11 @@ export class ConfigService {
     const user = await this.usersRepository.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
+    // Actualizar campos del usuario
     if (dto.routineMode !== undefined) user.routineMode = dto.routineMode;
     if (dto.rewardsEnabled !== undefined)
       user.rewardsEnabled = dto.rewardsEnabled;
+    if (dto.timezone !== undefined) user.timezone = dto.timezone;
 
     if (dto.pomodoroDefaults) {
       const p = dto.pomodoroDefaults;
@@ -51,6 +84,27 @@ export class ConfigService {
       if (p.longBreakMinutes !== undefined)
         user.pomodoroLongBreak = p.longBreakMinutes;
       if (p.cycles !== undefined) user.pomodoroCycles = p.cycles;
+    }
+
+    // Actualizar config de notificaciones si viene en el body
+    if (dto.notifications) {
+      const notifConfig = await this.findOrCreateNotificationConfig(userId);
+      const n = dto.notifications;
+
+      if (n.globalEnabled !== undefined)
+        notifConfig.globalEnabled = n.globalEnabled;
+      if (n.notifyUpcoming !== undefined)
+        notifConfig.notifyUpcoming = n.notifyUpcoming;
+      if (n.notifyOverdue !== undefined)
+        notifConfig.notifyOverdue = n.notifyOverdue;
+      if (n.anticipationMinutes !== undefined)
+        notifConfig.anticipationMinutes = n.anticipationMinutes;
+      if (n.silenceStart !== undefined)
+        notifConfig.silenceStart = n.silenceStart ?? null;
+      if (n.silenceEnd !== undefined)
+        notifConfig.silenceEnd = n.silenceEnd ?? null;
+
+      await this.notificationConfigRepository.save(notifConfig);
     }
 
     await this.usersRepository.save(user);

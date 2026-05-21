@@ -11,6 +11,11 @@ import { TimerModule } from './timer/timer.module';
 import { TimerSession } from './timer/entities/timer-session.entity';
 import { VerificationModule } from './verification/verification.module';
 import { VerificationAttempt } from './verification/entities/verification-attempt.entity';
+import { GamificationModule } from './gamification/gamification.module';
+import { NotificationConfig } from './config/entities/notification-config.entity';
+import { ScheduleModule } from '@nestjs/schedule';
+import { NotificationsModule } from './notifications/notifications.module';
+import { DeviceToken } from './notifications/entities/device-token.entity';
 
 @Module({
   imports: [
@@ -31,6 +36,8 @@ import { VerificationAttempt } from './verification/entities/verification-attemp
           BlockedApp,
           TimerSession,
           VerificationAttempt,
+          NotificationConfig,
+          DeviceToken,
         ],
         // synchronize: true solo en desarrollo (en producción usar migraciones)
         synchronize: configService.get('NODE_ENV') !== 'production',
@@ -46,6 +53,10 @@ import { VerificationAttempt } from './verification/entities/verification-attemp
     AppConfigModule,
     TimerModule,
     VerificationModule,
+    GamificationModule,
+
+    ScheduleModule.forRoot(),
+    NotificationsModule,
   ],
 })
 export class AppModule {}

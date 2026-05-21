@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { validarFechaHora } from './utils/fecha';
 import { Actividad } from '../../types/actividades.types';
 import { useActividadForm } from './useActividadForm';
-import { CATEGORIAS, PRIORIDADES,TIMER_TYPES,VERIFICACIONES } from './constants/actividades.cons';
+import { CATEGORIAS, PRIORIDADES, TIMER_TYPES, VERIFICACIONES } from './constants/actividades.cons';
 
 // actividad desde route.params
 export default function EditarActividadScreen({ navigation, route }: any) {
@@ -47,7 +47,7 @@ export default function EditarActividadScreen({ navigation, route }: any) {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
 
-    
+
     const handleCambioFecha = (_event: any, selectedDate?: Date) => {
         setMostrarFecha(false);
         if (!selectedDate) return;
@@ -157,17 +157,33 @@ export default function EditarActividadScreen({ navigation, route }: any) {
                                     placeholderTextColor="#bbb"
                                 />
                             </View>
+                            <Text style={{ fontSize: 11, color: titulo.length > 60 ? '#EF4444' : '#aaa', textAlign: 'right', marginTop: -10, marginBottom: 10 }}>
+                                {titulo.length}/60
+                            </Text>
+                            {errors.tituloCorto && (
+                                <Text style={styles.errorInline}>⚠️ El nombre debe tener al menos 3 caracteres</Text>
+                            )}
+                            {errors.tituloLargo && (
+                                <Text style={styles.errorInline}>⚠️ El nombre no puede tener más de 60 caracteres</Text>
+                            )}
 
                             <Text style={styles.label}>Descripción</Text>
-                            <View style={styles.inputWrapper}>
+                            <View style={[styles.inputWrapper, errors.descripcionLarga && styles.inputError]}>
                                 <TextInput
                                     style={[styles.input, { height: 90, textAlignVertical: 'top' }]}
                                     value={descripcion}
                                     onChangeText={setDescripcion}
+                                    placeholder=""
                                     placeholderTextColor="#bbb"
                                     multiline
                                 />
                             </View>
+                            {errors.descripcionLarga && (
+                                <Text style={styles.errorInline}>⚠️ La descripción no puede tener más de 200 caracteres</Text>
+                            )}
+                            <Text style={{ fontSize: 11, color: descripcion.length > 200 ? '#EF4444' : '#aaa', textAlign: 'right', marginTop: -10, marginBottom: 10 }}>
+                                {descripcion.length}/200
+                            </Text>
 
                             <Text style={styles.label}>Categoria</Text>
                             <View style={[styles.inputWrapper, errors.categoria && styles.inputError]}>
