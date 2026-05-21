@@ -108,11 +108,13 @@ function ActividadCard({
     onPress,
     onLongPress,
     expanded,
+    onCompletar,
 }: {
     actividad: Actividad;
     onPress: () => void;
     onLongPress: () => void;
     expanded: boolean;
+    onCompletar: () => void;
 }) {
     const prio = PRIORITY_CONFIG[actividad.priority];
     const pal = PRIORITY_CARD[actividad.priority] ?? PRIORITY_CARD.low;
@@ -181,9 +183,9 @@ function ActividadCard({
                         </View>
                     </View>
 
-                    {actividad.status === 'in_progress' && (
-                        <TouchableOpacity style={[styles.btnCompletar, { backgroundColor: pal.border }]}>
-                            <Text style={styles.btnCompletarText}>Completar</Text>
+                    {actividad.status !== 'completed' && (
+                        <TouchableOpacity style={[styles.btnCompletar, { backgroundColor: pal.border }, ]} onPress={onCompletar}> 
+                            <Text style={styles.btnCompletarText}>{actividad.status === 'pending' ? 'Iniciar / Completar' : 'Completar'}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -342,6 +344,27 @@ export default function HomeScreen({ navigation, route }: any) {
                                 expanded={expandedId === act.id}
                                 onPress={() => handleToggleCard(act.id)}
                                 onLongPress={() => setModalActividad(act)}
+                                onCompletar={() => {
+                                    if (
+                                        act.status === 'in_progress' && 
+                                        (act.verificationMethod === 'photo' || act.verificationMethod === 'questions' || act.verificationMethod === 'both')
+                                    ) {
+                                        navigation.navigate('VerificationSummary', { actividad: act });
+                                    } else {
+                                        let nuevoStatus = act.status;
+
+                                        if (act.status === 'pending' || act.status === 'overdue') {
+                                            nuevoStatus = 'in_progress';
+                                        } else if (act.status === 'in_progress') {
+                                            nuevoStatus = 'completed';
+                                        }
+
+                                        actualizarActividad({
+                                            ...act,
+                                            status: nuevoStatus
+                                        });
+                                    }
+                                }}
                             />
                         </View>
                     );

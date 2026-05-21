@@ -6,6 +6,9 @@ import HomeStack from './HomeStack';
 import ProfileScreen from '../screens/app/ProfileScreen';
 import TimerScreen from '../screens/timer/TimerScreen';
 import BlockedAppsScreen from '../screens/config/BlockedAppsScreen';
+import VerificationPhotoScreen from '../screens/verification/VerificationPhotoScreen';
+import VerificationSummaryScreen from '../screens/verification/VerificationSummaryScreen';
+import VerificationQuestionsScreen from '../screens/verification/VerificationQuestionsScreen';
 
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
@@ -57,6 +60,30 @@ export default function TabNavigator() {
                 component={BlockedAppsScreen}
                 options={{
                     animation: 'slide_from_right',
+                }}
+            />
+            <RootStack.Screen
+                name="VerificationSummary"
+                component={VerificationSummaryScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
+                }}
+            />
+            <RootStack.Screen
+                name="VerificationPhoto"
+                component={VerificationPhotoScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
+                }}
+            />
+            <RootStack.Screen
+                name="VerificationQuestions"
+                component={VerificationQuestionsScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
                 }}
             />
         </RootStack.Navigator>

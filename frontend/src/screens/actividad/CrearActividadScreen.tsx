@@ -98,7 +98,8 @@ export default function CrearActividadScreen({ navigation }: any) {
             <ScrollView
                 style={{ flex: 1, backgroundColor: '#E8FFFF' }}
                 contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-                keyboardShouldPersistTaps="always"
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
             >
                 <View style={styles.card}>
 
