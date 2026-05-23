@@ -20,11 +20,26 @@ export const evaluateQuestionsFn = async (activityId: string, answers: string[])
     return response.data;
 };
 
-export const evaluatePhotoFn = async (activityId: string, base64Photo: string, mimetype: string) => {
-    const response = await api.post('/verificacion/foto', {
-        activityId,
-        photo: base64Photo, 
-        mimetype,
+export const evaluatePhotoFn = async (activityId: string, photoUri: string) => {
+    const formData = new FormData();
+
+    const filename = photoUri.split('/').pop() || 'evidencia.jpg';
+    const match = /\.(\w+)$/.exec(filename);
+    const type = match ? `image/${match[1]}` : `image/jpeg`;
+
+    formData.append('activityId', activityId);
+
+    formData.append('image', {
+        uri: photoUri,
+        name: 'evidencia.jpg',
+        type: 'image/jpeg',
+    } as any);
+
+    const response = await api.post('/verificacion/foto', formData, {
+        headers: {
+            'Content-Type': 'multipart/form-data',
+        },
     });
+
     return response.data;
 };

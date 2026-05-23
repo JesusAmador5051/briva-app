@@ -13,20 +13,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 // 🟢 Importamos el manipulador para comprimir antes de convertir a Base64
-import * as ImageManipulator from 'expo-image-manipulator'; 
+import * as ImageManipulator from 'expo-image-manipulator';
 import { evaluatePhotoFn } from '../../api/verification.api';
 
 export default function VerificationPhotoScreen({ navigation, route }: any) {
     const insets = useSafeAreaInsets();
     const actividad = route?.params?.actividad;
-    
+
     const [fotoUri, setFotoUri] = useState<string | null>(null);
     const [evaluating, setEvaluating] = useState(false);
 
     // Función para abrir la cámara del celular
     const abrirCamara = async () => {
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
-        
+
         if (status !== 'granted') {
             Alert.alert('Permiso requerido', 'Necesitamos acceso a tu cámara para validar la evidencia.');
             return;
@@ -35,7 +35,7 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
         const resultado = await ImagePicker.launchCameraAsync({
             mediaTypes: 'images',
             allowsEditing: true,
-            aspect: [4, 3], 
+            aspect: [4, 3],
             quality: 0.1, // Calidad media inicial
             base64: false, // 🔴 NO pedir Base64 aquí (Evita el crasheo de memoria)
         });
@@ -52,56 +52,67 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
             return;
         }
         
+        // 1. Encendemos el estado de carga y bloqueamos botones
         setEvaluating(true);
 
         try {
-            const extension = fotoUri.split('.').pop()?.toLowerCase();
-            const mimetype = `image/${extension === 'png' ? 'png' : 'jpeg'}`;
-
-            /* 🟢 COMPRESIÓN EXTREMA EN MEMORIA:
-               Reducimos la imagen a 500px de ancho y 20% de calidad. 
-               La IA de Gemini no necesita 4K para leer texto o ver el entorno.
-            */
             const fotoComprimida = await ImageManipulator.manipulateAsync(
                 fotoUri,
-                [{ resize: { width: 400 } }], 
+                [{ resize: { width: 1200 } }], 
                 { 
-                    compress: 0.1, 
+                    compress: 0.8, 
                     format: ImageManipulator.SaveFormat.JPEG,
-                    base64: true // 🟢 El manipulador genera el Base64 de un archivo ya diminuto
+                    base64: false 
                 }
             );
 
-            const base64Final = fotoComprimida.base64;
+            const result = await evaluatePhotoFn(actividad.id, fotoComprimida.uri);
 
-            if (!base64Final) {
-                throw new Error("No se pudo generar el formato de la imagen.");
-            }
+            console.log("=== RESPUESTA DEL BACKEND EN MODO AMBOS ===", JSON.stringify(result, null, 2));
 
-            // Enviar al backend ajeno con el formato JSON que espera
-            const result = await evaluatePhotoFn(actividad.id, base64Final, mimetype);
-            setEvaluating(false);
+            // 🟢 LA SOLUCIÓN: Si es modo BOTH, leemos 'photoApproved'. Si es solo PHOTO, leemos 'approved'.
+            const fotoAceptada = actividad.verificationMethod === 'both' || actividad.verificationMethod === 'BOTH'
+            ? result.photoApproved 
+            : result.approved;
 
-            if (result.approved) {
+        if (fotoAceptada) {
+            // 📸 ¡La foto está perfecta!
+            if (actividad.verificationMethod === 'both' || actividad.verificationMethod === 'BOTH') {
+                // Modo Ambos: Pasamos al paso 2 (Preguntas)
                 Alert.alert(
-                    '¡Verificación Exitosa! 📸✨',
-                    'La IA de Gemini analizó tu foto y confirmó la evidencia.',
-                    [{ text: 'Excelente', onPress: () => navigation.navigate('Tabs', { screen: 'Home' }) }]
+                    '¡Foto aprobada! 📸✨',
+                    'La IA validó tu imagen con éxito. Ahora pasemos a responder las preguntas de verificación.',
+                    [{ 
+                        text: 'Ir a las preguntas', 
+                        onPress: () => navigation.navigate('VerificationQuestions', { actividad }) 
+                    }]
                 );
             } else {
+                // Modo Solo Foto: Actividad completada
                 Alert.alert(
-                    'Foto no válida ❌',
-                    'La IA no logró identificar la evidencia esperada. Intenta tomarla con mejor luz.',
-                    [{ text: 'Entendido' }]
+                    '¡Verificación Exitosa! 📸✨',
+                    'La IA analizó tu foto y confirmó la evidencia.',
+                    [{ text: 'Excelente', onPress: () => navigation.navigate('Tabs', { screen: 'Home' }) }]
                 );
             }
+        } else {
+            // ❌ Este bloque SÓLO se ejecutará si 'photoAceptada' es false (es decir, cuando mandes la foto que NO ES)
+            setFotoUri(null); 
+            Alert.alert(
+                'Foto no válida ❌',
+                'La IA no logró identificar la evidencia de la actividad. Intenta tomarla con mejor luz.',
+                [{ text: 'Entendido' }]
+            );
+        }
 
         } catch (error: any) {
-            setEvaluating(false);
             Alert.alert(
                 'Error al evaluar',
                 error?.response?.data?.message || 'Hubo un problema con el servidor al procesar la imagen.'
             );
+        } finally {
+            // 🟢 LA MAGIA ESTÁ AQUÍ: Este bloque garantiza que el spinner se apague SIEMPRE
+            setEvaluating(false);
         }
     };
 
@@ -111,8 +122,8 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
 
             <View style={styles.headerCard}>
                 <View style={styles.topRow}>
-                    <TouchableOpacity 
-                        onPress={() => navigation?.goBack()} 
+                    <TouchableOpacity
+                        onPress={() => navigation?.goBack()}
                         style={styles.backBtn}
                         disabled={evaluating}
                     >
@@ -128,12 +139,12 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                 </View>
             </View>
 
-            <ScrollView 
+            <ScrollView
                 style={{ flex: 1, backgroundColor: '#E8FFFF' }}
                 contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
             >
                 <View style={styles.card}>
-                    
+
                     <View style={styles.contenedorFoto}>
                         {fotoUri ? (
                             <Image source={{ uri: fotoUri }} style={styles.fotoPreview} />
@@ -147,19 +158,19 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                         )}
                     </View>
 
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={[
-                            styles.btnCamara, 
+                            styles.btnCamara,
                             fotoUri ? styles.btnCamaraSecundario : null,
                             evaluating && { opacity: 0.5 }
-                        ]} 
+                        ]}
                         onPress={abrirCamara}
                         disabled={evaluating}
                     >
-                        <Ionicons 
-                            name={fotoUri ? "refresh" : "camera"} 
-                            size={18} 
-                            color={fotoUri ? "#1FA9A6" : "#fff"} 
+                        <Ionicons
+                            name={fotoUri ? "refresh" : "camera"}
+                            size={18}
+                            color={fotoUri ? "#1FA9A6" : "#fff"}
                         />
                         <Text style={[styles.btnCamaraTexto, fotoUri ? styles.btnCamaraTextoSecundario : null]}>
                             {fotoUri ? "Tomar otra foto" : "Capturar Evidencia"}
@@ -169,16 +180,16 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                     <View style={styles.separador} />
 
                     <View style={styles.botones}>
-                        <TouchableOpacity 
-                            style={styles.btnSecundario} 
+                        <TouchableOpacity
+                            style={styles.btnSecundario}
                             onPress={() => navigation?.goBack()}
                             disabled={evaluating}
                         >
                             <Text style={styles.btnSecundarioText}>Cancelar</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity 
-                            style={[styles.btnPrimario, evaluating && styles.btnDisabled]} 
+                        <TouchableOpacity
+                            style={[styles.btnPrimario, evaluating && styles.btnDisabled]}
                             onPress={handleSiguiente}
                             disabled={evaluating}
                         >
