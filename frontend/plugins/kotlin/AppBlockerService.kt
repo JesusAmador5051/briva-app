@@ -144,15 +144,15 @@ class AppBlockerService : AccessibilityService() {
             setBackgroundColor(Color.parseColor("#1FA9A6"))
             setPadding(48, 24, 48, 24)
             setOnClickListener {
-                lastBlockedPackage = null
-                lastEventTime = System.currentTimeMillis()
-                removeOverlay()
-                val home = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-                startActivity(home)
+            // NO limpiar lastBlockedPackage aquí
+            lastEventTime = System.currentTimeMillis() + 3000  // ← extiende el cooldown 3s extra
+            removeOverlay()
+            val home = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }
+            startActivity(home)
+}
         }
 
         layout.addView(icon)

@@ -100,6 +100,8 @@ const withAppBlockerManifest = (config) => {
             'android.permission.RECEIVE_BOOT_COMPLETED',
             'android.permission.FOREGROUND_SERVICE',
             'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+            'android.permission.FOREGROUND_SERVICE',
+'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
         ];
 
         if (!manifest.manifest['uses-permission']) {

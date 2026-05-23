@@ -43,7 +43,7 @@ export default {
       "./plugins/withAppBlocker",
     ],
     extra: {
-      apiUrl: process.env.API_URL || "http://192.168.1.77:3000/api",
+      apiUrl: process.env.API_URL || "http://10.41.16.156:3000/api",
       eas: {
         projectId: "65a6fcce-ab00-499c-b4d0-4acc72e0df36",
       },
