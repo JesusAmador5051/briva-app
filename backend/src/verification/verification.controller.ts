@@ -26,6 +26,7 @@ import { GenerateQuestionsDto } from './dto/generate-questions.dto';
 import { ManualUnlockDto } from './dto/manual-unlock.dto';
 import { VerifyPhotoDto } from './dto/verify-photo.dto';
 import { VerificationService } from './verification.service';
+import { CompleteActivityDto } from './dto/complete-activity.dto';
 
 @ApiTags('Verificacion')
 @ApiBearerAuth()
@@ -121,5 +122,23 @@ export class VerificationController {
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
   manualUnlock(@CurrentUser() user: User, @Body() dto: ManualUnlockDto) {
     return this.verificationService.manualUnlock(user, dto);
+  }
+
+  @Post('completar')
+  @ApiOperation({ summary: 'Completar actividad sin verificación' })
+  @ApiResponse({
+    status: 201,
+    description: 'Actividad completada correctamente',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'La actividad requiere verificación',
+  })
+  @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
+  completeWithoutVerification(
+    @CurrentUser() user: User,
+    @Body() dto: CompleteActivityDto,
+  ) {
+    return this.verificationService.completeWithoutVerification(user, dto);
   }
 }
