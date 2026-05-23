@@ -25,6 +25,7 @@ import {
   XpBreakdown,
 } from './entities/verification-attempt.entity';
 import { GamificationService } from '../gamification/gamification.service';
+import { CompleteActivityDto } from './dto/complete-activity.dto';
 
 // Minutos de espera por modo en desbloqueo manual
 const MANUAL_UNLOCK_WAIT: Record<RoutineMode, number> = {
@@ -392,5 +393,26 @@ export class VerificationService {
       pomodoro: pomodoroFinal,
       total: verificationFinal + questionsFinal + pomodoroFinal,
     };
+  }
+
+  async completeWithoutVerification(
+    user: User,
+    dto: CompleteActivityDto,
+  ): Promise<Activity> {
+    const activity = await this.getActivityOrFail(dto.activityId, user.id);
+
+    if (activity.verificationMethod !== VerificationMethod.NONE) {
+      throw new BadRequestException(
+        'Esta actividad requiere verificación para completarse',
+      );
+    }
+
+    await this.activityRepo.update(activity.id, {
+      status: ActivityStatus.COMPLETED,
+      completedAt: new Date(),
+      xpEarned: 0,
+    });
+
+    return this.activityRepo.findOneOrFail({ where: { id: activity.id } });
   }
 }
