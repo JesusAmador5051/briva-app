@@ -27,7 +27,6 @@ export default function RegisterScreen({ navigation }: any) {
 
 
   const handleRegister = async () => {
-
     if (!name || !email || !password || !confirmPassword) {
       setError('Por favor completa todos los campos');
       return;
@@ -35,29 +34,20 @@ export default function RegisterScreen({ navigation }: any) {
 
     if (password !== confirmPassword) {
       setError('Las contraseñas no coinciden');
-      setPasswordError(true); 
+      setPasswordError(true);
       return;
     }
 
-    const payload = { name, email, password, confirmPassword };
-
     try {
       setLoading(true);
-      const response = await registerApi(payload);
+      const response = await registerApi({ name, email, password, confirmPassword });
       await setTokens(response);
-      //navigation.navigate('Login');
-
     } catch (error: any) {
-
       const message = error.response?.data?.message || 'Error al registrarse, intenta de nuevo';
-      Alert.alert('Error', message);
-
+      setError(message);
     } finally {
       setLoading(false);
     }
-
-    
-    
   };
 
 

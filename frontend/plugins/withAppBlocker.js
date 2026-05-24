@@ -99,9 +99,8 @@ const withAppBlockerManifest = (config) => {
             'android.permission.PACKAGE_USAGE_STATS',
             'android.permission.RECEIVE_BOOT_COMPLETED',
             'android.permission.FOREGROUND_SERVICE',
+            'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
             'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
-            'android.permission.FOREGROUND_SERVICE',
-'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
         ];
 
         if (!manifest.manifest['uses-permission']) {
@@ -207,10 +206,41 @@ const withAppBlockerManifest = (config) => {
     });
 };
 
+
+// ─── 5. Copiar block.png a res/drawable ──────────────────────────────────────
+const withBlockImage = (config) => {
+    return withDangerousMod(config, [
+        'android',
+        async (config) => {
+            const destDir = path.join(
+                config.modRequest.platformProjectRoot,
+                'app/src/main/res/drawable'
+            );
+            fs.mkdirSync(destDir, { recursive: true });
+
+            const src = path.join(
+                config.modRequest.projectRoot,
+                'assets/block.png'
+            );
+            const dest = path.join(destDir, 'block.png');
+
+            if (fs.existsSync(src)) {
+                fs.copyFileSync(src, dest);
+                console.log('[withAppBlocker] Copiado: block.png → res/drawable');
+            } else {
+                console.warn('[withAppBlocker] ADVERTENCIA: assets/block.png no encontrado');
+            }
+
+            return config;
+        },
+    ]);
+};
+
 // ─── Plugin principal: combina los cuatro ────────────────────────────────────
 const withAppBlocker = (config) => {
     config = withKotlinFiles(config);
     config = withAccessibilityConfig(config);
+    config = withBlockImage(config);
     config = withAccessibilityString(config);
     config = withAppBlockerManifest(config);
     return config;

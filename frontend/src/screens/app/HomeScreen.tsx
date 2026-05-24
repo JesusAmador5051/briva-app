@@ -7,6 +7,7 @@ import {
     ActivityIndicator,
     RefreshControl,
 } from 'react-native';
+
 import { useState, useMemo } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +16,8 @@ import { Actividad } from '../../types/actividades.types';
 import ActividadModal from './ActividadModal';
 import { useEffect } from 'react';
 import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
+import { getAtrasadas } from '../../api/actividades';
+import { navigationRef } from '../../navigation/AppNavigator';
 
 const DIAS_CORTO = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 const MESES = [
@@ -123,7 +126,7 @@ function ActividadCard({
         <TouchableOpacity
             style={[
                 styles.card,
-                { backgroundColor: pal.bg, borderColor: pal.border },  // ← borderColor en lugar de borderLeftColor
+                { backgroundColor: pal.bg, borderColor: pal.border },
                 expanded && styles.cardExpanded,
             ]}
             onPress={onPress}
@@ -212,6 +215,8 @@ export default function HomeScreen({ navigation, route }: any) {
         setExpandedId((prev) => (prev === id ? null : id));
     };
 
+
+
     useEffect(() => {
         const actividadActualizada = route?.params?.actividadActualizada;
         if (actividadActualizada) {
@@ -220,17 +225,53 @@ export default function HomeScreen({ navigation, route }: any) {
         }
     }, [route?.params?.actividadActualizada]);
 
+    // ── HU-08: Badge de actividades atrasadas ─────────────────────────────────
+    const [totalAtrasadas, setTotalAtrasadas] = useState(0);
+
+    useEffect(() => {
+        const cargarBadge = async () => {
+            try {
+                const res = await getAtrasadas({ page: 1, limit: 1 });
+                setTotalAtrasadas(res.total);
+            } catch { /* silencioso */ }
+        };
+        cargarBadge();
+        const unsubscribe = navigation.addListener('focus', cargarBadge);
+        return unsubscribe;
+    }, [navigation]);
+
+    // Refetch cada vez que el Home recibe foco (volver de editar, cambiar tab, etc.)
+    useEffect(() => {
+        const unsubscribe = navigation.addListener('focus', () => {
+            refetch();
+        });
+        return unsubscribe;
+    }, [navigation, refetch]);
+
+    const irAAtrasadas = () => {
+        navigation.navigate('ActividadesAtrasadas');
+    };
+
     return (
         <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
 
             {/* ── Header ── */}
             <View style={{ paddingTop: insets.top, backgroundColor: '#fff' }}>
-
-                {/* Título */}
+                {/* Título + badge atrasadas */}
                 <View style={styles.tituloRow}>
                     <Text style={styles.headerTitle}>
                         Mi <Text style={{ color: '#1FA9A6' }}>Agenda</Text>
                     </Text>
+                    {totalAtrasadas > 0 && (
+                        <TouchableOpacity
+                            style={styles.atrasadasBadgeBtn}
+                            onPress={irAAtrasadas}
+                            activeOpacity={0.75}
+                        >
+                            <Ionicons name="alert-circle" size={15} color="#fff" />
+                            <Text style={styles.atrasadasBadgeText}>{totalAtrasadas}</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
                 <Text style={styles.headerSub}>{fechaLarga}</Text>
 
@@ -271,7 +312,6 @@ export default function HomeScreen({ navigation, route }: any) {
                                 ]}>
                                     {dia.getDate()}
                                 </Text>
-                                {/* Indicador círculo */}
                                 <View style={[
                                     styles.diaIndicador,
                                     isSelected && styles.diaIndicadorActivo,
@@ -294,7 +334,6 @@ export default function HomeScreen({ navigation, route }: any) {
                 }
                 showsVerticalScrollIndicator={false}
             >
-                {/* Subtítulo */}
                 <View style={styles.seccionRow}>
                     <Text style={styles.seccionTitulo}>Actividades del día</Text>
                     {actividades.length > 0 && (
@@ -371,14 +410,6 @@ export default function HomeScreen({ navigation, route }: any) {
                 })}
             </ScrollView>
 
-            {/* FAB */}
-            <TouchableOpacity
-                style={[styles.fab, { bottom: insets.bottom + 16 }]}
-                onPress={() => navigation.navigate('CrearActividad')}
-            >
-                <Ionicons name="add" size={30} color="#fff" />
-            </TouchableOpacity>
-
             <ActividadModal
                 actividad={modalActividad}
                 visible={!!modalActividad}
@@ -394,10 +425,26 @@ export default function HomeScreen({ navigation, route }: any) {
 // ─── StyleSheet ───────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
 
-    // ── Título ──
     tituloRow: {
         paddingHorizontal: 20,
         paddingTop: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    atrasadasBadgeBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#EF4444',
+        borderRadius: 14,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    atrasadasBadgeText: {
+        color: '#fff',
+        fontSize: 12,
+        fontWeight: '800',
     },
     headerTitle: {
         fontSize: 36,
@@ -412,7 +459,6 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
 
-    // ── Barra teal nombres días ──
     diasNombreBar: {
         backgroundColor: '#1FA9A6',
         flexDirection: 'row',
@@ -432,7 +478,6 @@ const styles = StyleSheet.create({
         color: '#fff',
     },
 
-    // ── Fila números días ──
     diasNumRow: {
         flexDirection: 'row',
         backgroundColor: '#fff',
@@ -472,7 +517,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#b0e0e1',
     },
 
-    // ── Sección ──
     seccionRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -496,7 +540,6 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
 
-    // ── Hora marcador ──
     horaRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -516,11 +559,10 @@ const styles = StyleSheet.create({
         backgroundColor: '#ddf0f0',
     },
 
-    // ── Card actividad ──
     card: {
         borderRadius: 14,
-        borderWidth: 1.5,          // ← borde en todos lados
-        borderColor: '#1FA9A6',    // ← default, se sobreescribe inline
+        borderWidth: 1.5,
+        borderColor: '#1FA9A6',
         padding: 14,
         marginBottom: 10,
         shadowColor: '#0D4F5C',
@@ -545,7 +587,6 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
 
-    // ── Badge ──
     badge: {
         borderRadius: 10,
         paddingHorizontal: 8,
@@ -556,7 +597,6 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
 
-    // ── Meta ──
     metaRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -572,7 +612,6 @@ const styles = StyleSheet.create({
         borderRadius: 2,
     },
 
-    // ── Expandido ──
     expandido: {
         marginTop: 12,
         borderTopWidth: 1,
@@ -607,7 +646,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
 
-    // ── Empty ──
     emptyBox: {
         alignItems: 'center',
         marginTop: 60,
@@ -635,7 +673,6 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
 
-    // ── FAB ──
     fab: {
         position: 'absolute',
         right: 20,

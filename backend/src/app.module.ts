@@ -16,6 +16,8 @@ import { NotificationConfig } from './config/entities/notification-config.entity
 import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationsModule } from './notifications/notifications.module';
 import { DeviceToken } from './notifications/entities/device-token.entity';
+import { GoogleCalendarModule } from './google-calendar/google-calendar.module';
+import { GoogleCalendarToken } from './google-calendar/entities/google-calendar-token.entity';
 
 @Module({
   imports: [
@@ -38,6 +40,7 @@ import { DeviceToken } from './notifications/entities/device-token.entity';
           VerificationAttempt,
           NotificationConfig,
           DeviceToken,
+          GoogleCalendarToken,
         ],
         // synchronize: true solo en desarrollo (en producción usar migraciones)
         synchronize: configService.get('NODE_ENV') !== 'production',
@@ -57,6 +60,7 @@ import { DeviceToken } from './notifications/entities/device-token.entity';
 
     ScheduleModule.forRoot(),
     NotificationsModule,
+    GoogleCalendarModule,
   ],
 })
 export class AppModule {}

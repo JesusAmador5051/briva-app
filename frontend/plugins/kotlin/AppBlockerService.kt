@@ -30,9 +30,6 @@ class AppBlockerService : AccessibilityService() {
     private var overlayView: View? = null
     private lateinit var windowManager: WindowManager
 
-    // Watchdog: revisa el horario cada 10s aunque no haya eventos de ventana.
-    // Cubre el caso de que el usuario ya esté dentro de una app bloqueada
-    // cuando comienza la sesión (sin haber cambiado de ventana).
     private val watchdogRunnable = object : Runnable {
         override fun run() {
             BlockingScheduler.updateBlockingState(applicationContext)
@@ -54,7 +51,6 @@ class AppBlockerService : AccessibilityService() {
         }
         serviceInfo = info
 
-        // Arrancar el watchdog al conectar
         handler.post(watchdogRunnable)
         android.util.Log.d("AppBlocker", "Servicio conectado — watchdog iniciado")
     }
@@ -64,7 +60,6 @@ class AppBlockerService : AccessibilityService() {
         val packageName = event.packageName?.toString() ?: return
         if (overlayView != null) return
 
-        // Recalcular estado desde horario — no depende de React Native
         BlockingScheduler.updateBlockingState(applicationContext)
 
         if (!isBlockingEnabled()) return
@@ -107,58 +102,110 @@ class AppBlockerService : AccessibilityService() {
         if (!Settings.canDrawOverlays(this)) return
         if (overlayView != null) return
 
-        val layout = LinearLayout(this).apply {
+        val activeActivity = prefs.getString("activeActivityName", "") ?: ""
+
+
+        // ── Fondo oscuro semitransparente ──────────────────────────────────
+        val root = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#B3000000"))
+        }
+
+        // ── Card blanca centrada ───────────────────────────────────────────
+        val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0D1B3E"))
-            setPadding(64, 0, 64, 64)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(80, 64, 80, 64)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 56f
+            }
         }
 
-        val icon = TextView(this).apply {
-            text = "🚫"
-            textSize = 64f
-            gravity = Gravity.CENTER
+        // ── Imagen block.png ───────────────────────────────────────────────
+        val imagen = android.widget.ImageView(this).apply {
+            try {
+                val resId = resources.getIdentifier("block", "drawable", packageName)
+                if (resId != 0) setImageResource(resId)
+            } catch (e: Exception) {}
+            layoutParams = LinearLayout.LayoutParams(460, 460).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = 40
+            }
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         }
 
+        // ── Título ─────────────────────────────────────────────────────────
         val titulo = TextView(this).apply {
-            text = "App bloqueada"
-            textSize = 28f
-            setTextColor(Color.WHITE)
+            text = "Aplicación bloqueada"
+            textSize = 18f
+            setTextColor(Color.parseColor("#1FA9A6"))
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 32, 0, 16)
+            setPadding(0, 0, 0, 24)
         }
 
+        // ── Mensaje ────────────────────────────────────────────────────────
         val mensaje = TextView(this).apply {
-            text = "$appName está bloqueada\ndurante tu sesión de trabajo"
-            textSize = 16f
-            setTextColor(Color.parseColor("#AAAAAA"))
+            if (activeActivity.isNotEmpty()) {
+                val spannable = android.text.SpannableStringBuilder()
+                spannable.append("Tienes en curso:\n")
+                val start = spannable.length
+                spannable.append(activeActivity)
+                spannable.setSpan(
+                    android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    start, spannable.length,
+                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                spannable.append("\n\nEsta app está bloqueada\ndurante esta actividad")
+                text = spannable
+            } else {
+                text = "Esta aplicación está protegida,\npara más información ingresa a\nla app a ver la actividad en este horario"
+            }
+            textSize = 14f
+            setTextColor(Color.parseColor("#1FA9A6"))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 48)
+            setLineSpacing(0f, 1.5f)
         }
 
+        // ── Botón Volver ───────────────────────────────────────────────────
         val btnVolver = Button(this).apply {
-            text = "Volver al inicio"
+            text = "Volver"
             textSize = 16f
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#1FA9A6"))
-            setPadding(48, 24, 48, 24)
-            setOnClickListener {
-            // NO limpiar lastBlockedPackage aquí
-            lastEventTime = System.currentTimeMillis() + 3000  // ← extiende el cooldown 3s extra
-            removeOverlay()
-            val home = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            typeface = Typeface.DEFAULT_BOLD
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#C85E02"))
+                cornerRadius = 40f
             }
-            startActivity(home)
-}
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 128
+            )
+            setOnClickListener {
+                lastEventTime = System.currentTimeMillis() + 3000
+                removeOverlay()
+                val home = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                }
+                startActivity(home)
+            }
         }
 
-        layout.addView(icon)
-        layout.addView(titulo)
-        layout.addView(mensaje)
-        layout.addView(btnVolver)
+        card.addView(imagen)
+        card.addView(titulo)
+        card.addView(mensaje)
+        card.addView(btnVolver)
+
+        // ── Card centrada con márgenes ─────────────────────────────────────
+        root.addView(card, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.CENTER
+            leftMargin = 72
+            rightMargin = 72
+        })
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -176,15 +223,15 @@ class AppBlockerService : AccessibilityService() {
                     WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
                     WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
-            PixelFormat.OPAQUE
+            PixelFormat.TRANSLUCENT
         )
         params.gravity = Gravity.TOP or Gravity.START
         params.x = 0
         params.y = 0
 
         try {
-            windowManager.addView(layout, params)
-            overlayView = layout
+            windowManager.addView(root, params)
+            overlayView = root
         } catch (e: Exception) {
             android.util.Log.e("AppBlocker", "Error añadiendo overlay: ${e.message}")
         }
@@ -228,4 +275,4 @@ class AppBlockerService : AccessibilityService() {
             pm.getApplicationLabel(info).toString()
         } catch (e: Exception) { packageName }
     }
-}
+} 

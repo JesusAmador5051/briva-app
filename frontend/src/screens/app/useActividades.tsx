@@ -50,6 +50,7 @@ export const useActividades = (selectedDate: Date) => {
 
     // Recargar actividades cada 30s para detectar cambios externos (ej. Postman)
     useEffect(() => {
+        fetchActividades();
         const interval = setInterval(() => {
             fetchActividades();
         }, 30_000);

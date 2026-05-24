@@ -9,21 +9,20 @@ export default function LoginScreen({ navigation }: any) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPasswd, setShowPasswd] = useState(false);
-    const [keepSession, setKeepSession] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const setTokens = useAuthStore((state) => state.setTokens);
 
     const handleLogin = async () => {
         if (!email || !password) {
-            setError('Por favor completa todos los campos')
+            setError('Por favor completa todos los campos');
             return;
         }
         try {
             setLoading(true);
             const response = await loginApi({ email, password });
-            await setTokens(response, keepSession);
-        } catch (error: any) {
+            await setTokens(response);
+        } catch {
             setError('Correo o contraseña incorrectos, verifica tus datos e intenta de nuevo');
         } finally {
             setLoading(false);
@@ -59,10 +58,7 @@ export default function LoginScreen({ navigation }: any) {
                     <TextInput
                         style={styles.input}
                         value={email}
-                        onChangeText={(text) => {
-                            setEmail(text);
-                            setError(null);
-                        }}
+                        onChangeText={(text) => { setEmail(text); setError(null); }}
                         keyboardType="email-address"
                         autoCapitalize="none"
                     />
@@ -73,31 +69,16 @@ export default function LoginScreen({ navigation }: any) {
                     <TextInput
                         style={styles.input}
                         value={password}
-                        onChangeText={(text) => {
-                            setPassword(text);
-                            setError(null);
-                        }}
+                        onChangeText={(text) => { setPassword(text); setError(null); }}
                         secureTextEntry={!showPasswd}
                     />
                     <TouchableOpacity
                         onPress={() => setShowPasswd(!showPasswd)}
                         style={styles.eyeIcon}
                     >
-                        <Ionicons
-                            name={showPasswd ? 'eye-off' : 'eye'}
-                            size={20}
-                            color="#888"
-                        />
+                        <Ionicons name={showPasswd ? 'eye-off' : 'eye'} size={20} color="#888" />
                     </TouchableOpacity>
                 </View>
-
-                <TouchableOpacity
-                    style={styles.checkRow}
-                    onPress={() => setKeepSession(!keepSession)}
-                >
-                    <View style={[styles.checkbox, keepSession && styles.checkboxActive]} />
-                    <Text style={styles.checkLabel}>Mantener sesión iniciada</Text>
-                </TouchableOpacity>
 
                 <TouchableOpacity
                     style={[styles.button, loading && { opacity: 0.7 }]}
@@ -192,27 +173,6 @@ const styles = StyleSheet.create({
         position: 'absolute',
         right: 10,
         top: 12,
-    },
-    checkRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 20,
-    },
-    checkbox: {
-        width: 16,
-        height: 16,
-        borderWidth: 1.5,
-        borderColor: '#aaa',
-        borderRadius: 3,
-        marginRight: 8,
-    },
-    checkboxActive: {
-        backgroundColor: '#1FA9A6',
-        borderColor: '#1FA9A6',
-    },
-    checkLabel: {
-        fontSize: 13,
-        color: '#555',
     },
     button: {
         backgroundColor: '#1FA9A6',

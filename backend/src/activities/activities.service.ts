@@ -17,6 +17,7 @@ import {
   TimerType,
   VerificationMethod,
 } from './entities/activity.entity';
+import { GoogleCalendarService } from '../google-calendar/google-calendar.service';
 
 @Injectable()
 export class ActivitiesService {
@@ -24,6 +25,7 @@ export class ActivitiesService {
     @InjectRepository(Activity)
     private readonly activityRepo: Repository<Activity>,
     private readonly usersService: UsersService,
+    private readonly googleCalendarService: GoogleCalendarService,
   ) {}
 
   async create(userId: string, dto: CreateActivityDto): Promise<Activity> {
@@ -63,7 +65,9 @@ export class ActivitiesService {
       blockedAppsEnabled: dto.blockedAppsEnabled ?? false,
     });
 
-    return this.activityRepo.save(activity);
+    const saved = await this.activityRepo.save(activity);
+    void this.googleCalendarService.syncActivity(userId, saved, 'create');
+    return saved;
   }
 
   async findAll(userId: string, query: QueryActivityDto): Promise<Activity[]> {
@@ -185,11 +189,14 @@ export class ActivitiesService {
         : activity.startDatetime,
     });
 
-    return this.activityRepo.save(activity);
+    const saved = await this.activityRepo.save(activity);
+    void this.googleCalendarService.syncActivity(userId, saved, 'update');
+    return saved;
   }
 
   async remove(userId: string, id: string): Promise<void> {
     const activity = await this.findOne(userId, id);
+    void this.googleCalendarService.syncActivity(userId, activity, 'delete');
     await this.activityRepo.remove(activity);
   }
 

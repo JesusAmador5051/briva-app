@@ -30,7 +30,8 @@ export interface Actividad {
     estimatedDuration: number;
     priority: 'high' | 'medium' | 'low';
     category: 'academic' | 'health' | 'habits' | 'work' | 'productivity' | 'other';
-    status: 'pending' | 'in_progress' | 'completed' | 'overdue'
+    status: 'pending' | 'in_progress' | 'completed' | 'overdue' | 'overdue_postponed'
+    overdueAt?: string | null;
     verificationMethod: 'none' | 'photo' | 'questions' | 'both';
     routineMode: 'normal' | 'flexible' | 'strict';
     photoUrl: string | null;
@@ -60,4 +61,23 @@ export interface GetActividadesParams {
 export interface ListadoActividadesResponse {
     message: string;
     data: Actividad[];
+}
+
+// ── HU-08: Actividades atrasadas ─────────────────────────────────────────────
+export interface GetAtrasadasParams {
+    page?: number;
+    limit?: number;
+}
+
+export interface AtrasadasResponse {
+    data: Actividad[];
+    total: number;
+}
+
+export interface SiguienteEspacioResponse {
+    suggestedDatetime: string;
+}
+
+export interface ReprogramarBody {
+    newDatetime: string; // ISO 8601 UTC
 }

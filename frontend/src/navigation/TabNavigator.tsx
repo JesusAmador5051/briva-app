@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TouchableOpacity, View, StyleSheet } from 'react-native';
 import HomeStack from './HomeStack';
 import ProfileScreen from '../screens/app/ProfileScreen';
 import TimerScreen from '../screens/timer/TimerScreen';
@@ -9,16 +10,30 @@ import BlockedAppsScreen from '../screens/config/BlockedAppsScreen';
 import VerificationPhotoScreen from '../screens/verification/VerificationPhotoScreen';
 import VerificationSummaryScreen from '../screens/verification/VerificationSummaryScreen';
 import VerificationQuestionsScreen from '../screens/verification/VerificationQuestionsScreen';
+import ProgresoScreen from '../screens/progreso/ProgresoScreen';
 
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
 
-// Tabs igual que antes
-function Tabs() {
+function FabButton({ onPress }: { onPress: () => void }) {
+    return (
+        <TouchableOpacity style={styles.fab} onPress={onPress} activeOpacity={0.85}>
+            <Ionicons name="add" size={32} color="#fff" />
+        </TouchableOpacity>
+    );
+}
+
+// Pantalla vacía para el tab central — nunca se renderiza
+function EmptyScreen() { return null; }
+
+function Tabs({ navigation }: any) {
     const insets = useSafeAreaInsets();
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
+                tabBarItemStyle: {
+                    flex: 1,
+                },
                 headerShown: false,
                 tabBarActiveTintColor: '#1FA9A6',
                 tabBarInactiveTintColor: '#aaa',
@@ -29,20 +44,44 @@ function Tabs() {
                     paddingBottom: insets.bottom || 8,
                 },
                 tabBarIcon: ({ focused, color, size }) => {
-                    let iconName: any;
-                    if (route.name === 'Home') iconName = focused ? 'home' : 'home-outline';
-                    if (route.name === 'Profile') iconName = focused ? 'person' : 'person-outline';
-                    return <Ionicons name={iconName} size={size} color={color} />;
+                    if (route.name === 'Home')
+                        return <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />;
+                    if (route.name === 'Progreso')
+                        return (
+                            <Ionicons
+                                name={focused ? 'stats-chart' : 'stats-chart-outline'}
+                                size={size}
+                                color={color}
+                            />
+                        );
+                    if (route.name === 'Profile')
+                        return <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />;
+                    return null;
                 },
             })}
         >
             <Tab.Screen name="Home" component={HomeStack} options={{ tabBarLabel: 'Inicio' }} />
+
+            {/* Tab central — solo el FAB, sin label ni ícono normal */}
+            <Tab.Screen
+                name="Agregar"
+                component={EmptyScreen}
+                options={{
+                    tabBarLabel: '',
+                    tabBarButton: (props) => (
+                        <View style={styles.fabContainer}>
+                            <FabButton onPress={() => navigation.navigate('CrearActividad')} />
+                        </View>
+                    ),
+                }}
+            />
+
+            <Tab.Screen name="Progreso" component={ProgresoScreen} options={{ tabBarLabel: 'Progreso' }} />
             <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Perfil' }} />
         </Tab.Navigator>
     );
 }
 
-// RootStack envuelve las tabs y el Timer
 export default function TabNavigator() {
     return (
         <RootStack.Navigator screenOptions={{ headerShown: false }}>
@@ -51,7 +90,7 @@ export default function TabNavigator() {
                 name="Timer"
                 component={TimerScreen}
                 options={{
-                    presentation: 'fullScreenModal', // cubre todo incluyendo tab bar
+                    presentation: 'fullScreenModal',
                     animation: 'slide_from_bottom',
                 }}
             />
@@ -86,6 +125,35 @@ export default function TabNavigator() {
                     animation: 'slide_from_bottom',
                 }}
             />
+            
+            <RootStack.Screen
+                name="CrearActividad"
+                component={require('../screens/actividad/CrearActividadScreen').default}
+                options={{ animation: 'slide_from_bottom' }}
+            />
         </RootStack.Navigator>
     );
 }
+
+const styles = StyleSheet.create({
+    fabContainer: {
+        flex: 1,
+        top: -10,
+        paddingLeft: 15,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    fab: {
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        backgroundColor: '#C85E02',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 20,
+        shadowColor: '#000',
+        shadowOpacity: 0.25,
+        shadowRadius: 8,
+        elevation: 6,
+    },
+});

@@ -30,6 +30,7 @@ export enum ActivityStatus {
   COMPLETED = 'completed',
   OVERDUE = 'overdue',
   NOT_COMPLETED = 'not_completed',
+  OVERDUE_POSTPONED = 'overdue_postponed',
 }
 
 export enum VerificationMethod {
@@ -63,7 +64,6 @@ export class Activity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  // FK al dueño de la actividad
   @Column({ name: 'user_id' })
   userId!: string;
 
@@ -139,8 +139,21 @@ export class Activity {
   @Column({ name: 'overdue_notified_at', type: 'timestamptz', nullable: true })
   overdueNotifiedAt!: Date | null;
 
+  // Timestamp en que la actividad paso a estado overdue por el cron
+  @Column({ name: 'overdue_at', type: 'timestamptz', nullable: true })
+  overdueAt!: Date | null;
+
+  @Column({ name: 'reminder_24h_sent', default: false })
+  reminder24hSent!: boolean;
+
   @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
   completedAt!: Date | null;
+
+  @Column({ name: 'gc_event_id', type: 'varchar', nullable: true })
+  gcEventId!: string | null;
+
+  @Column({ name: 'gc_sync_error', type: 'text', nullable: true })
+  gcSyncError!: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
