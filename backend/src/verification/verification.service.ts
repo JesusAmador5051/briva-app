@@ -83,10 +83,15 @@ export class VerificationService {
     attempt.photoUrl = photoUrl;
     attempt.photoApproved = analysis.approved;
 
+    if (!analysis.approved) {
+      attempt.attemptCount += 1;
+    }
+
     if (activity.verificationMethod === VerificationMethod.PHOTO) {
       attempt.approved = analysis.approved;
-      if (analysis.approved)
+      if (analysis.approved) {
         await this.completeActivity(activity, user, attempt);
+      }
     }
 
     return this.attemptRepo.save(attempt);
@@ -156,6 +161,11 @@ export class VerificationService {
       Math.ceil(
         attempt.questionsGenerated.length / 2, // aprobado con al menos 50% correctas
       );
+
+    // Sumar un intento fallido si reprueban las preguntas
+    if (!questionsApproved) {
+      attempt.attemptCount += 1;
+    }
 
     // Resolver aprobacion segun metodo
     if (activity.verificationMethod === VerificationMethod.QUESTIONS) {
@@ -291,7 +301,6 @@ export class VerificationService {
           'Has alcanzado el límite de 3 intentos de verificación',
         );
       }
-      existing.attemptCount += 1;
       return existing;
     }
 
@@ -301,7 +310,7 @@ export class VerificationService {
       verificationMethod: activity.verificationMethod,
       approved: false,
       manualUnlock: false,
-      attemptCount: 1,
+      attemptCount: 0,
     });
   }
 
@@ -326,7 +335,6 @@ export class VerificationService {
       );
     }
 
-    attempt.attemptCount += 1;
     return attempt;
   }
 

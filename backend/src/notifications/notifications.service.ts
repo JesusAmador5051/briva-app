@@ -118,23 +118,24 @@ export class NotificationsService {
 
     const now = new Date();
     now.setSeconds(0, 0);
-    // Ventana del último minuto para coincidir con la frecuencia del cron
-    const oneMinuteAgo = new Date(now.getTime() - 60 * 1000);
 
     for (const config of configs) {
       if (this.isInSilenceWindow(config, now)) continue;
 
-      // Actividades que acaban de pasar a overdue en el último minuto
+      // Actividades que ya se pasaron de tiempo y NO han sido notificadas
       const activities = await this.activityRepo
         .createQueryBuilder('activity')
         .where('activity.userId = :userId', { userId: config.userId })
         .andWhere('activity.status = :status', {
           status: ActivityStatus.PENDING,
         })
+        // Verificamos si ya pasó la hora límite
         .andWhere(
-          `activity.startDatetime + (activity.estimatedDuration * interval '1 minute') BETWEEN :from AND :to`,
-          { from: oneMinuteAgo, to: now },
+          `activity.startDatetime + (activity.estimatedDuration * interval '1 minute') <= :now`,
+          { now },
         )
+        // Que no se haya notificado el atraso
+        .andWhere('activity.overdueNotifiedAt IS NULL')
         .getMany();
 
       for (const activity of activities) {
@@ -142,6 +143,11 @@ export class NotificationsService {
           title: 'Actividad atrasada',
           body: `"${activity.title}" ya debería haber iniciado`,
           data: { activityId: activity.id, type: 'overdue' },
+        });
+
+        // Marcar el atraso como notificado para ignorarla en el próximo minuto
+        await this.activityRepo.update(activity.id, {
+          overdueNotifiedAt: new Date(),
         });
       }
     }
