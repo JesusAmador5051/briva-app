@@ -141,7 +141,7 @@ export class NotificationsService {
       for (const activity of activities) {
         await this.dispatch(config.userId, {
           title: 'Actividad atrasada',
-          body: `"${activity.title}" ya debería haber iniciado`,
+          body: `"${activity.title}" ya debería haber acabado`,
           data: { activityId: activity.id, type: 'overdue' },
         });
 
@@ -151,6 +151,42 @@ export class NotificationsService {
         });
       }
     }
+  }
+
+  // Notifica al usuario el resultado de la reorganizacion automatica
+  async sendReschedulingNotification(
+    userId: string,
+    result: { rescheduled: number; markedOverdue: number },
+  ): Promise<void> {
+    const partes: string[] = [];
+    if (result.rescheduled > 0) {
+      partes.push(
+        `${result.rescheduled} actividad${result.rescheduled > 1 ? 'es ajustadas' : ' ajustada'}`,
+      );
+    }
+    if (result.markedOverdue > 0) {
+      partes.push(
+        `${result.markedOverdue} marcada${result.markedOverdue > 1 ? 's' : ''} como atrasada${result.markedOverdue > 1 ? 's' : ''}`,
+      );
+    }
+
+    await this.dispatch(userId, {
+      title: 'Agenda reorganizada',
+      body: partes.join(', '),
+      data: { type: 'rescheduling' },
+    });
+  }
+
+  // Recordatorio de actividades atrasadas sin gestion despues de 24 horas
+  async sendOverdueReminderNotification(
+    userId: string,
+    count: number,
+  ): Promise<void> {
+    await this.dispatch(userId, {
+      title: 'Actividades pendientes de decision',
+      body: `Tienes ${count} actividad${count > 1 ? 'es atrasadas' : ' atrasada'} sin gestionar. Revisa tu agenda.`,
+      data: { type: 'overdue_reminder', count },
+    });
   }
 
   // INFRAESTRUCTURA PRIVADA

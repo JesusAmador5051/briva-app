@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -21,8 +22,11 @@ import {
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt.guards';
 import { ActivitiesService } from './activities.service';
+import { ReschedulingService } from './rescheduling.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
 import { QueryActivityDto } from './dto/query-activity.dto';
+import { QueryOverdueDto } from './dto/query-overdue.dto';
+import { RescheduleActivityDto } from './dto/reschedule-activity.dto';
 import { UpdateActivityDto } from './dto/update-activity.dto';
 import { User } from '../users/entities/user.entity';
 
@@ -31,7 +35,10 @@ import { User } from '../users/entities/user.entity';
 @UseGuards(JwtAuthGuard)
 @Controller('actividades')
 export class ActivitiesController {
-  constructor(private readonly activitiesService: ActivitiesService) {}
+  constructor(
+    private readonly activitiesService: ActivitiesService,
+    private readonly reschedulingService: ReschedulingService,
+  ) {}
 
   // POST /actividades
   // routineMode se toma del usuario, no del body
@@ -54,12 +61,41 @@ export class ActivitiesController {
     return this.activitiesService.findAll(user.id, query);
   }
 
+  // GET /actividades/atrasadas
+  // Lista actividades atrasadas o pospuestas (overdue o overdue_postponed)
+  @Get('atrasadas')
+  @ApiOperation({ summary: 'Listar actividades atrasadas o pospuestas' })
+  findOverdue(@CurrentUser() user: User, @Query() query: QueryOverdueDto) {
+    return this.reschedulingService.findOverdue(
+      user.id,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+  }
+
   // GET /actividades/:id
   @Get(':id')
   @ApiOperation({ summary: 'Obtener actividad por ID' })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
   findOne(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.activitiesService.findOne(user.id, id);
+  }
+
+  // GET /actividades/:id/siguiente-espacio
+  @Get(':id/siguiente-espacio')
+  @ApiOperation({
+    summary: 'Sugerir siguiente espacio disponible para una actividad atrasada',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'La actividad no esta en estado atrasado',
+  })
+  @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
+  suggestNextSlot(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.reschedulingService.suggestNextSlot(id, user.id);
   }
 
   // PATCH /actividades/:id
@@ -80,6 +116,41 @@ export class ActivitiesController {
     @Body() dto: UpdateActivityDto,
   ) {
     return this.activitiesService.update(user.id, id, dto);
+  }
+
+  // PUT /actividades/:id/reprogramar
+  @Put(':id/reprogramar')
+  @ApiOperation({
+    summary: 'Reprogramar actividad atrasada a nueva fecha y hora',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'La actividad no esta en estado atrasado',
+  })
+  @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
+  reschedule(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RescheduleActivityDto,
+  ) {
+    return this.reschedulingService.rescheduleActivity(
+      id,
+      user.id,
+      new Date(dto.newDatetime),
+    );
+  }
+
+  // PUT /actividades/:id/posponer
+  @Put(':id/posponer')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Posponer actividad atrasada para decidir despues' })
+  @ApiResponse({
+    status: 400,
+    description: 'La actividad no esta en estado atrasado',
+  })
+  @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
+  postpone(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
+    return this.reschedulingService.postponeActivity(id, user.id);
   }
 
   // DELETE /actividades/:id
