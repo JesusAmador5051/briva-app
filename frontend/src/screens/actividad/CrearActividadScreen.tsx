@@ -243,7 +243,7 @@ export default function CrearActividadScreen({ navigation }: any) {
                                 <DateTimePicker value={fechaHora} mode="date" display="default" minimumDate={hoy} onChange={handleCambioFecha} />
                             )}
                             {mostrarHora && (
-                                <DateTimePicker value={fechaHora} mode="time" display="default" is24Hour={false} onChange={handleCambioHora} />
+                                <DateTimePicker value={fechaHora} mode="time" display="spinner" is24Hour={false} onChange={handleCambioHora} />
                             )}
 
                             {errors.fechaHora && (
@@ -251,9 +251,9 @@ export default function CrearActividadScreen({ navigation }: any) {
                             )}
 
                             <Text style={styles.labelNaranja}>Duración estimada (min)</Text>
-                            <View style={[styles.inputWrapper, { height: 70 }, errors.duracion && styles.inputError]}>
+                            <View style={[styles.inputWrapper, errors.duracion && styles.inputError]}>
                                 <TextInput
-                                    style={[styles.input, { textAlignVertical: 'top', paddingTop: 10 }]}
+                                    style={[styles.input]}
                                     value={duracion}
                                     onChangeText={setDuracion}
                                     placeholder=""
