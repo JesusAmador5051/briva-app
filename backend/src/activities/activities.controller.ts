@@ -41,7 +41,6 @@ export class ActivitiesController {
   ) {}
 
   // POST /actividades
-  // routineMode se toma del usuario, no del body
   @Post()
   @ApiOperation({ summary: 'Crear actividad' })
   @ApiResponse({ status: 201, description: 'Actividad creada' })
@@ -99,7 +98,6 @@ export class ActivitiesController {
   }
 
   // PATCH /actividades/:id
-  // Si status es completed, no se puede editar
   @Patch(':id')
   @ApiOperation({ summary: 'Editar actividad' })
   @ApiResponse({

@@ -64,7 +64,6 @@ export class Activity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  // FK al dueño de la actividad
   @Column({ name: 'user_id' })
   userId!: string;
 
@@ -149,6 +148,12 @@ export class Activity {
 
   @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
   completedAt!: Date | null;
+
+  @Column({ name: 'gc_event_id', type: 'varchar', nullable: true })
+  gcEventId!: string | null;
+
+  @Column({ name: 'gc_sync_error', type: 'text', nullable: true })
+  gcSyncError!: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

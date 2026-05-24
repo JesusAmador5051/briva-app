@@ -189,6 +189,17 @@ export class NotificationsService {
     });
   }
 
+  async sendSyncErrorNotification(
+    userId: string,
+    activityTitle: string,
+  ): Promise<void> {
+    await this.dispatch(userId, {
+      title: 'Error de sincronización',
+      body: `No se pudo sincronizar "${activityTitle}" con Google Calendar`,
+      data: { type: 'gc_sync_error' },
+    });
+  }
+
   // INFRAESTRUCTURA PRIVADA
 
   // Revisa horario de silencio y notifica a todos los dispositivos del usuario
