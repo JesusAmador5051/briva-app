@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
 import { AuthTokens } from "../types/auth.types";
 import { registerPushToken, removePushToken } from "../api/notifications";
 import Constants from "expo-constants";
@@ -11,7 +10,7 @@ interface AuthState {
   refreshToken: string | null;
   isAuthenticated: boolean;
   isLoadingSession: boolean;
-  setTokens: (tokens: AuthTokens, keepSession?: boolean) => Promise<void>;
+  setTokens: (tokens: AuthTokens) => Promise<void>;
   clearTokens: () => Promise<void>;
   loadTokens: () => Promise<void>;
 }
@@ -22,11 +21,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false,
   isLoadingSession: true,
 
-  setTokens: async (tokens, keepSession = false) => {
-    if (keepSession) {
-      await SecureStore.setItemAsync("accessToken", tokens.accessToken);
-      await SecureStore.setItemAsync("refreshToken", tokens.refreshToken);
-    }
+  // Siempre guarda en SecureStore — sesión persistente hasta que el refresh expire
+  setTokens: async (tokens) => {
+    await SecureStore.setItemAsync("accessToken", tokens.accessToken);
+    await SecureStore.setItemAsync("refreshToken", tokens.refreshToken);
 
     set({
       accessToken: tokens.accessToken,
@@ -34,13 +32,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       isAuthenticated: true,
     });
 
-    // Registrar token de dispositivo para push notifications
-    // si falla no interrumpe el login
     registerPushToken(tokens.accessToken).catch(() => {});
   },
 
   clearTokens: async () => {
-    // Eliminar token del dispositivo antes de limpiar credenciales
     try {
       const projectId =
         Constants?.expoConfig?.extra?.eas?.projectId ??
@@ -71,8 +66,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const refreshToken = await SecureStore.getItemAsync("refreshToken");
       if (refreshToken) {
         set({ accessToken, refreshToken, isAuthenticated: true });
-        // Si ya había sesión guardada, re-registrar el token por si cambió
-        registerPushToken(accessToken).catch(() => {});
+        if (accessToken) {
+          registerPushToken(accessToken).catch(() => {});
+        }
       }
     } finally {
       set({ isLoadingSession: false });

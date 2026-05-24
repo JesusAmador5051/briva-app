@@ -12,10 +12,11 @@ export const CATEGORIA_LABEL: Record<Actividad['category'], string> = {
 };
 
 export const STATUS_CONFIG: Record<Actividad['status'], { label: string; color: string; bg: string }> = {
-    completed: { label: 'Completada', color: '#16A34A', bg: '#DCFCE7' },
-    in_progress: { label: 'En curso', color: '#fff', bg: '#1FA9A6' },
-    overdue: { label: 'Atrasada', color: '#DC2626', bg: '#FEE2E2' },
-    pending: { label: 'Pendiente', color: '#555', bg: '#F3F4F6' },
+    completed:         { label: 'Completada', color: '#16A34A', bg: '#DCFCE7' },
+    in_progress:       { label: 'En curso',   color: '#fff',    bg: '#1FA9A6' },
+    overdue:           { label: 'Atrasada',   color: '#DC2626', bg: '#FEE2E2' },
+    pending:           { label: 'Pendiente',  color: '#555',    bg: '#F3F4F6' },
+    overdue_postponed: { label: 'Pospuesta',  color: '#6B7280', bg: '#F3F4F6' },
 };
 
 export const PRIORITY_CONFIG: Record<

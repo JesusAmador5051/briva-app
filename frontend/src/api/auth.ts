@@ -14,4 +14,3 @@ export const registerApi = async (data: RegisterPayload): Promise<AuthResponse> 
 export const logoutApi = async (): Promise<void> => {
   await api.post('/auth/logout');
 };
-

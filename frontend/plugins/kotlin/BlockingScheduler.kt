@@ -10,6 +10,7 @@ object BlockingScheduler {
         val json = prefs.getString("scheduledActivities", "[]") ?: "[]"
 
         val now = System.currentTimeMillis()
+        var activeActivityName = ""
         val shouldBlock = try {
             val array = JSONArray(json)
             var found = false
@@ -20,6 +21,7 @@ object BlockingScheduler {
                 val end = start + durationMs
                 if (now >= start && now <= end) {
                     found = true
+                    activeActivityName = act.optString("nombre", "")
                     break
                 }
             }
@@ -28,6 +30,9 @@ object BlockingScheduler {
             false
         }
 
-        prefs.edit().putBoolean("blockingEnabled", shouldBlock).apply()
+        prefs.edit()
+            .putBoolean("blockingEnabled", shouldBlock)
+            .putString("activeActivityName", activeActivityName)
+            .apply()
     }
 }

@@ -24,3 +24,26 @@ export const updateActividad = async (id: string, data: Partial<CrearActividad>)
 export const deleteActividad = async (id: string): Promise<void> => {
     await api.delete(`/actividades/${id}`);
 };
+
+// ── HU-08: Actividades atrasadas ─────────────────────────────────────────────
+import { AtrasadasResponse, SiguienteEspacioResponse, GetAtrasadasParams, ReprogramarBody } from '../types/actividades.types';
+
+export const getAtrasadas = async (params?: GetAtrasadasParams): Promise<AtrasadasResponse> => {
+    const response = await api.get<AtrasadasResponse>('/actividades/atrasadas', { params });
+    return response.data;
+};
+
+export const getSiguienteEspacio = async (id: string): Promise<SiguienteEspacioResponse> => {
+    const response = await api.get<SiguienteEspacioResponse>(`/actividades/${id}/siguiente-espacio`);
+    return response.data;
+};
+
+export const reprogramarActividad = async (id: string, body: ReprogramarBody): Promise<Actividad> => {
+    const response = await api.put<Actividad>(`/actividades/${id}/reprogramar`, body);
+    return response.data;
+};
+
+export const posponerActividad = async (id: string): Promise<Actividad> => {
+    const response = await api.put<Actividad>(`/actividades/${id}/posponer`);
+    return response.data;
+};

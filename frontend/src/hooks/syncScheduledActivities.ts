@@ -16,6 +16,7 @@ export const syncScheduledActivities = async (actividades: Actividad[]): Promise
             .map(a => ({
                 startMs: new Date(a.startDatetime).getTime(),
                 durationMs: a.estimatedDuration * 60 * 1000,
+                nombre: a.title,
             }));
         await AppBlocker.setScheduledActivities(JSON.stringify(payload));
     } catch (e) {
