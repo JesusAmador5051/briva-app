@@ -53,7 +53,7 @@ export default function ProfileScreen({ navigation }: any) {
     const [request, response, promptAsync] = AuthSession.useAuthRequest({
         clientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID!,
         scopes: ['https://www.googleapis.com/auth/calendar'],
-        redirectUri: 'https://auth.expo.io/@briva-team/BRIVA',
+        redirectUri: 'https://auth.expo.io/@briva-teams/BRIVA',
         extraParams: {
             access_type: 'offline',
             prompt: 'consent',
