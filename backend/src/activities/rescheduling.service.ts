@@ -70,7 +70,7 @@ export class ReschedulingService {
 
     const timezone = user.timezone;
 
-    // 1. Marcar como overdue las actividades vencidas que siguen en pending
+    // Marcar como overdue las actividades vencidas que siguen en pending
     const vencidas = await this.activityRepo
       .createQueryBuilder('activity')
       .where('activity.user_id = :userId', { userId })
@@ -91,8 +91,7 @@ export class ReschedulingService {
       );
     }
 
-    // 2. Tomar todas las actividades pending del mismo dia (en timezone del usuario),
-    // ordenadas por startDatetime ASC
+    // Tomar todas las actividades pending del mismo dia (en timezone del usuario)
     const nowZoned = toZonedTime(now, timezone);
     const dayStart = fromZonedTime(startOfDay(nowZoned), timezone); // UTC
     const dayEnd = fromZonedTime(endOfDay(nowZoned), timezone); // UTC
@@ -110,7 +109,7 @@ export class ReschedulingService {
       return { rescheduled: 0, markedOverdue: vencidas.length };
     }
 
-    // 3. Desplazar en cadena: cada actividad empieza donde termina la anterior
+    // Desplazar en cadena, cada actividad empieza donde termina la anterior
     // El punto de partida es "ahora" (redondeado al minuto siguiente)
     let cursor = new Date(now);
     cursor.setSeconds(0, 0);
@@ -140,7 +139,7 @@ export class ReschedulingService {
       }
     }
 
-    // 4. Persistir todo en una sola operacion
+    // Persistir todo en una sola operacion
     const toSave = [...aDesplazar, ...aNuevasOverdue];
     if (toSave.length > 0) {
       await this.activityRepo.save(toSave);
@@ -151,7 +150,7 @@ export class ReschedulingService {
       markedOverdue: vencidas.length + aNuevasOverdue.length,
     };
 
-    // 5. Notificar al usuario si hubo cambios
+    // Notificar al usuario si hubo cambios
     if (result.rescheduled > 0 || result.markedOverdue > 0) {
       await this.notificationsService.sendReschedulingNotification(
         userId,
@@ -181,7 +180,7 @@ export class ReschedulingService {
     candidate = addMinutes(candidate, 1);
 
     // Tomar todas las actividades futuras del usuario que puedan colisionar,
-    // ordenadas por startDatetime ASC — buscamos hasta 30 dias adelante
+    // ordenadas por startDatetime ASC - buscamos hasta 30 dias adelante
     const horizon = addMinutes(now, 30 * 24 * 60);
     const futuras = await this.activityRepo
       .createQueryBuilder('activity')
@@ -226,7 +225,7 @@ export class ReschedulingService {
       candidate = addMinutes(solapa.startDatetime, solapa.estimatedDuration);
     }
 
-    // Fallback: si no encontro hueco en 30 dias (caso extremo), devuelve manana a las 08:00
+    // Si no encontro hueco en 30 dias, devuelve mañana a las 08:00
     const tomorrow = toZonedTime(addMinutes(now, 24 * 60), timezone);
     tomorrow.setHours(8, 0, 0, 0);
     return { suggestedDatetime: fromZonedTime(tomorrow, timezone) };
