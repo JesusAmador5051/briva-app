@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 
 import { Alert } from 'react-native';
-import { iniciarTimer, pausarTimer, reanudarTimer, finalizarTimer, getEstadoTimer } from '../../api/timer';
+import { iniciarTimer, pausarTimer, reanudarTimer, finalizarTimer, getEstadoTimer, saltarFaseTimer } from '../../api/timer';
 import { TimerSession } from '../../types/timer.types';
 import { Actividad } from '../../types/actividades.types';
 
@@ -117,6 +117,20 @@ export function useTimer(actividad: Actividad) {
         }
     }, [sesion]);
 
+    const saltarFase = useCallback(async () => {
+        if (!sesion) return;
+        setLoading(true);
+        try {
+            const nuevaSesion = await saltarFaseTimer(sesion.id);
+            setSesion(nuevaSesion);
+        } catch (err: any) {
+            const msg = err?.response?.data?.message ?? 'No se pudo saltar de fase';
+            Alert.alert('Error', msg);
+        } finally {
+            setLoading(false);
+        }
+    }, [sesion]);
+
     const formatearTiempo = (seg: number): string => {
         const h = Math.floor(seg / 3600);
         const m = Math.floor((seg % 3600) / 60);
@@ -153,5 +167,6 @@ export function useTimer(actividad: Actividad) {
         pausar,
         reanudar,
         finalizar,
+        saltarFase,
     };
 }

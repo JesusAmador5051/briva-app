@@ -53,22 +53,25 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
         }
         
         // 1. Encendemos el estado de carga y bloqueamos botones
-        setEvaluating(true);
+       setEvaluating(true);
+    console.log("=== 1. INICIANDO PROCESO ===");
 
-        try {
-            const fotoComprimida = await ImageManipulator.manipulateAsync(
-                fotoUri,
-                [{ resize: { width: 1200 } }], 
-                { 
-                    compress: 0.8, 
-                    format: ImageManipulator.SaveFormat.JPEG,
-                    base64: false 
-                }
-            );
+    try {
+    
+        const fotoComprimida = await ImageManipulator.manipulateAsync(
+            fotoUri,
+            [{ resize: { width: 800 } }], 
+            { 
+                compress: 0.6, 
+                format: ImageManipulator.SaveFormat.JPEG,
+                base64: false 
+            }
+        );
+        console.log("=== 2. COMPRESIÓN TERMINADA, BASE64 GENERADO ===");
 
-            const result = await evaluatePhotoFn(actividad.id, fotoComprimida.uri);
-
-            console.log("=== RESPUESTA DEL BACKEND EN MODO AMBOS ===", JSON.stringify(result, null, 2));
+        console.log("=== 3. ENVIANDO A LA API... (Esperando respuesta) ===");
+        const result = await evaluatePhotoFn(actividad.id, fotoComprimida.uri);
+        console.log("=== 4. RESPUESTA RECIBIDA DESDE EL BACKEND ===");
 
             // 🟢 LA SOLUCIÓN: Si es modo BOTH, leemos 'photoApproved'. Si es solo PHOTO, leemos 'approved'.
             const fotoAceptada = actividad.verificationMethod === 'both' || actividad.verificationMethod === 'BOTH'

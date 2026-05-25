@@ -1,12 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     TouchableOpacity,
     ScrollView,
-    SafeAreaView,
-    ActivityIndicator,
     Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +14,7 @@ import { CATEGORIA_LABEL } from '../actividad/constants/actividades.cons';
 import { manualUnlockFn } from '../../api/verification.api';
 import { useConfigStore } from '../../store/configStore';
 import { CommonActions } from '@react-navigation/native';
+import { updateActividad } from '../../api/actividades';
 
 // Helper para formatear duración idéntico al HomeScreen
 const duracionLabel = (minutos: number): string => {
@@ -30,8 +29,18 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
     const { actividad }: { actividad: Actividad } = route.params;
 
     const [isLoading, setIsLoading] = useState(false);
-
     const config = useConfigStore((state) => state.config);
+
+    useEffect(() => {
+        if (route.params?.autoStartTimer) {
+            // 1. Limpiamos el parámetro inmediatamente en la ruta.
+            // Esto evita que al regresar del Timer con goBack() el efecto se vuelva a disparar.
+            navigation.setParams({ autoStartTimer: undefined });
+
+            // 2. Abrimos la pantalla del Timer encima de este Sumario
+            navigation.navigate('Timer', { actividad });
+        }
+    }, [route.params?.autoStartTimer, actividad, navigation]);
 
     // Generamos dinámicamente la lista de pasos según la configuración de la actividad
     const pasos = useMemo(() => {
@@ -41,22 +50,21 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                 id: 'photo',
                 titulo: 'Verificación por foto',
                 descripcion: 'Toma una foto de evidencia de la actividad',
-                icon: 'image-outline' as const,
+                icon: 'image' as const,
             });
         }
         if (actividad.verificationMethod === 'questions' || actividad.verificationMethod === 'both') {
             list.push({
                 id: 'questions',
                 titulo: 'Preguntas con IA',
-                descripcion: 'Responde preguntas sobre la actividad',
-                icon: 'help-circle-outline' as const,
+                descripcion: 'Responde 3 preguntas sobre la actividad.',
+                icon: 'help' as const,
             });
         }
         return list;
     }, [actividad.verificationMethod]);
 
     const handleComenzar = () => {
-        // Enrutamiento inteligente según el primer paso requerido
         if (pasos[0]?.id === 'photo') {
             navigation.navigate('VerificationPhoto', { actividad });
         } else if (pasos[0]?.id === 'questions') {
@@ -65,7 +73,6 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
     };
 
     const executeManualUnlock = async () => {
-        
         const mode = config?.routineMode || 'normal';
 
         if (mode === 'strict' || mode === 'normal') {
@@ -77,14 +84,12 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
             setIsLoading(true);
             const response = await manualUnlockFn(actividad.id);
             
-            // Mostramos el mensaje que viene desde el backend (depende del RoutineMode)
             Alert.alert(
                 'Desbloqueo Aplicado',
                 response.message,
                 [
                     { 
                         text: 'Entendido', 
-                        // Tras confirmar, lo enviamos al HomeStack
                         onPress: () => {
                             navigation.dispatch(
                                 CommonActions.reset({
@@ -126,6 +131,56 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
         );
     };
 
+    // 🟢 Handler para levantar tu pantalla de Timer acoplándole el modo Pomodoro por defecto
+    const handleIniciarTimerOpcional = async () => {
+    // 1. Mandamos SOLO la configuración del Pomodoro (sin el 'status')
+    const payloadApi = {
+        timerType: 'pomodoro',
+        pomodoroConfig: {
+            workMinutes: 25,
+            shortBreakMinutes: 5,
+            longBreakMinutes: 15,
+            cyclesBeforeLongBreak: 4,
+        }
+    };
+
+    try {
+        setIsLoading(true);
+
+        // 2. Ahora el backend lo aceptará sin quejarse
+        await updateActividad(actividad.id, payloadApi as any);
+
+        // 3. Navegamos pasando toda la info que la pantalla Timer necesita
+        navigation.navigate('Timer', {
+            actividad: {
+                ...actividad,
+                status: 'in_progress', // Lo inyectamos solo en el frontend
+                timerType: 'pomodoro',
+                pomodoroConfig: {
+                    workDuration: 25,       // Frontend
+                    shortBreakDuration: 5,  // Frontend
+                    longBreakDuration: 15,  // Frontend
+                    cyclesBeforeLongBreak: 4,
+                    workMinutes: 25,        // Backend/Tipos
+                    shortBreakMinutes: 5,   // Backend/Tipos
+                    longBreakMinutes: 15,   // Backend/Tipos
+                }
+            }
+        });
+
+    } catch (error: any) {
+        // 🟢 CATCH ANTIBALAS: Si el backend manda un arreglo, lo unimos con comas
+        const errorData = error.response?.data?.message;
+        const mensajeSeguro = Array.isArray(errorData) 
+            ? errorData.join(', ') 
+            : (errorData || 'No se pudo registrar el Pomodoro.');
+            
+        Alert.alert('Error', mensajeSeguro);
+    } finally {
+        setIsLoading(false);
+    }
+};
+
     return (
         <View style={styles.container}>
             {/* ── Header Teal ── */}
@@ -137,30 +192,34 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                     <Ionicons name="arrow-back" size={24} color="#fff" />
                 </TouchableOpacity>
 
-                <Text style={styles.headerSubtitle}>Completar actividad</Text>
-                <Text style={styles.headerTitle}>{actividad.title.toUpperCase()}</Text>
+                <View style={styles.headerRow}>
+                    <View style={styles.headerTextContainer}>
+                        <Text style={styles.headerSubtitle}>Completar actividad</Text>
+                        <Text style={styles.headerTitle}>{actividad.title.toUpperCase()}</Text>
 
-                {/* Badges horizontales */}
-                <View style={styles.badgeRow}>
-                    <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{duracionLabel(actividad.estimatedDuration)}</Text>
-                    </View>
-                    <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{CATEGORIA_LABEL[actividad.category]}</Text>
-                    </View>
-                    <View style={styles.badge}>
-                        <Text style={styles.badgeText}>
-                            {actividad.verificationMethod === 'both' ? 'Foto + Preguntas' : 
-                             actividad.verificationMethod === 'photo' ? 'Foto' : 'Preguntas'}
-                        </Text>
-                    </View>
-                </View>
+                        {/* Metadatos en texto plano */}
+                        <View style={styles.infoRow}>
+                            <Text style={styles.infoText}>{duracionLabel(actividad.estimatedDuration)}</Text>
+                            <Text style={styles.infoText}>{CATEGORIA_LABEL[actividad.category]}</Text>
+                            <Text style={styles.infoText}>
+                                {actividad.verificationMethod === 'both' ? 'Foto + Preguntas' : 
+                                 actividad.verificationMethod === 'photo' ? 'Foto' : 'Preguntas'}
+                            </Text>
+                        </View>
 
-                {/* Badge de Modo Estricto */}
-                <View style={styles.modoEstrictoBadge}>
-                    <Text style={styles.modoEstrictoText}>
-                        Modo {actividad.routineMode === 'strict' ? 'Estricto' : 
-                        actividad.routineMode === 'normal' ? 'Normal' : 'Flexible'}</Text>
+                        {/* Badge de Modo Estricto */}
+                        <View style={styles.modoEstrictoBadge}>
+                            <Text style={styles.modoEstrictoText}>
+                                Modo {actividad.routineMode === 'strict' ? 'Estricto' : 
+                                      actividad.routineMode === 'normal' ? 'Normal' : 'Flexible'}
+                            </Text>
+                        </View>
+                    </View>
+
+                    {/* Placeholder para la ilustración */}
+                    <View style={styles.headerIllustration}>
+                        <Ionicons name="body" size={70} color="#fff" style={{ opacity: 0.9 }} />
+                    </View>
                 </View>
             </View>
 
@@ -170,30 +229,56 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                 contentContainerStyle={styles.contentContext}
                 showsVerticalScrollIndicator={false}
             >
-                <View style={styles.cardPasos}>
-                    {pasos.map((paso, index) => (
-                        <View key={paso.id}>
-                            <View style={styles.pasoRow}>
-                                {/* Número del paso */}
-                                <View style={styles.numeroCirculo}>
-                                    <Text style={styles.numeroText}>{index + 1}</Text>
-                                </View>
-                                
-                                {/* Textos informativos */}
-                                <View style={styles.pasoInfo}>
-                                    <Text style={styles.pasoTitulo}>{paso.titulo}</Text>
-                                    <Text style={styles.pasoDesc}>{paso.descripcion}</Text>
-                                </View>
-
-                                {/* Icono del tipo de paso */}
-                                <Ionicons name={paso.icon} size={28} color="#A3B8CC" style={styles.pasoIcon} />
+                {pasos.map((paso, index) => {
+                    const isFirst = index === 0;
+                    return (
+                        <View key={paso.id} style={[styles.card, isFirst ? styles.cardActive : styles.cardInactive]}>
+                            {/* Número del paso */}
+                            <View style={styles.numeroCirculo}>
+                                <Text style={styles.numeroText}>{index + 1}</Text>
                             </View>
                             
-                            {/* Separador intermedio si hay más de un paso */}
-                            {index < pasos.length - 1 && <View style={styles.separador} />}
+                            {/* Textos informativos */}
+                            <View style={styles.pasoInfo}>
+                                <Text style={styles.pasoTitulo}>{paso.titulo}</Text>
+                                <Text style={styles.pasoDesc}>{paso.descripcion}</Text>
+                            </View>
+
+                            {/* Icono del tipo de paso */}
+                            <Ionicons name={paso.icon} size={36} color="#1E293B" />
                         </View>
-                    ))}
-                </View>
+                    );
+                })}
+
+                {/* 🟢 CAMBIO APLICADO AQUÍ: El Pomodoro Opcional solo se muestra si no se seleccionó un timer previo */}
+                {(!actividad.timerType || actividad.timerType === 'none') && (
+                    <>
+                        {/* Separador del Pomodoro */}
+                        <View style={styles.dividerContainer}>
+                            <View style={styles.dividerLine} />
+                            <Text style={styles.dividerText}>¿Necesitas más control? Activa el Pomodoro.</Text>
+                            <View style={styles.dividerLine} />
+                        </View>
+
+                        {/* Tarjeta de Timer Funcional */}
+                        <TouchableOpacity 
+                            style={[styles.card, styles.cardInactive]}
+                            onPress={handleIniciarTimerOpcional}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.numeroCirculo}>
+                                <Text style={styles.numeroText}>+XP</Text>
+                            </View>
+                            
+                            <View style={styles.pasoInfo}>
+                                <Text style={styles.pasoTitulo}>Utilizar Timer</Text>
+                                <Text style={styles.pasoDesc}>Utiliza un pomodoro o timer simple para ayudarte</Text>
+                            </View>
+
+                            <Ionicons name="time-outline" size={36} color="#1FA9A6" />
+                        </TouchableOpacity>
+                    </>
+                )}
             </ScrollView>
 
             {/* ── Botones de Acción Inferiores ── */}
@@ -213,63 +298,69 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F4F9FB', // Fondo sutil grisáceo/azul claro
+        backgroundColor: '#F3F4F6',
     },
     header: {
         backgroundColor: '#1FA9A6',
         paddingHorizontal: 24,
         paddingBottom: 28,
-        borderBottomLeftRadius: 32,
-        borderBottomRightRadius: 32,
+        borderBottomLeftRadius: 16,
+        borderBottomRightRadius: 16,
     },
     backBtn: {
         width: 40,
         height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        alignItems: 'center',
+        marginBottom: 8,
         justifyContent: 'center',
-        marginBottom: 16,
+    },
+    headerRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+    },
+    headerTextContainer: {
+        flex: 1,
+        paddingRight: 10,
     },
     headerSubtitle: {
         fontSize: 15,
-        color: 'rgba(255,255,255,0.8)',
-        fontWeight: '500',
+        color: '#fff',
+        fontWeight: '600',
     },
     headerTitle: {
-        fontSize: 26,
+        fontSize: 24,
         fontWeight: '900',
         color: '#fff',
         marginTop: 4,
-        marginBottom: 12,
+        marginBottom: 8,
     },
-    badgeRow: {
+    infoRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
+        gap: 12,
         marginBottom: 12,
     },
-    badge: {
-        backgroundColor: 'rgba(255,255,255,0.25)',
-        paddingHorizontal: 12,
-        paddingVertical: 4,
-        borderRadius: 12,
-    },
-    badgeText: {
+    infoText: {
         color: '#fff',
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: 13,
+        fontWeight: '500',
+    },
+    headerIllustration: {
+        width: 70,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: -10,
     },
     modoEstrictoBadge: {
         alignSelf: 'flex-start',
-        backgroundColor: '#167D7B',
-        paddingHorizontal: 10,
-        paddingVertical: 3,
-        borderRadius: 8,
+        backgroundColor: '#80D8D6',
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+        borderRadius: 16,
     },
     modoEstrictoText: {
-        color: '#76FFFF',
-        fontSize: 11,
+        color: '#fff',
+        fontSize: 12,
         fontWeight: '700',
     },
     content: {
@@ -278,70 +369,80 @@ const styles = StyleSheet.create({
     contentContext: {
         padding: 20,
     },
-    cardPasos: {
-        backgroundColor: '#fff',
-        borderRadius: 20,
-        padding: 16,
-        shadowColor: '#0D4F5C',
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
-        elevation: 3,
-    },
-    pasoRow: {
+    card: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 12,
+        padding: 16,
+        borderRadius: 24,
+        borderWidth: 1,
+        marginBottom: 16,
     },
-    numeroCirculo: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#E2F7F7',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1.5,
+    cardActive: {
+        backgroundColor: '#E6F7F7',
         borderColor: '#1FA9A6',
     },
+    cardInactive: {
+        backgroundColor: '#FFFFFF',
+        borderColor: '#CBD5E1',
+    },
+    numeroCirculo: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: '#1FA9A6',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     numeroText: {
-        color: '#1FA9A6',
-        fontSize: 15,
-        fontWeight: '700',
+        color: '#FFF',
+        fontSize: 16,
+        fontWeight: '800',
     },
     pasoInfo: {
         flex: 1,
-        marginLeft: 14,
+        marginLeft: 16,
+        paddingRight: 8,
     },
     pasoTitulo: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '700',
         color: '#1E293B',
     },
     pasoDesc: {
-        fontSize: 12,
+        fontSize: 13,
         color: '#64748B',
-        marginTop: 2,
+        marginTop: 4,
+        lineHeight: 18,
     },
-    pasoIcon: {
-        marginLeft: 8,
-    },
-    separador: {
-        height: 1,
-        backgroundColor: '#EDF2F7',
+    dividerContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
         marginVertical: 4,
-        marginLeft: 50, // Alineado para no cruzar el número
+        marginBottom: 20,
+    },
+    dividerLine: {
+        flex: 1,
+        height: 4,
+        backgroundColor: '#CBD5E1',
+        borderRadius: 2,
+    },
+    dividerText: {
+        marginHorizontal: 12,
+        fontSize: 12,
+        color: '#94A3B8',
+        fontWeight: '600',
     },
     footer: {
         paddingHorizontal: 20,
-        gap: 10,
-        backgroundColor: '#F4F9FB',
+        gap: 12,
+        backgroundColor: '#F3F4F6',
     },
     btnComenzar: {
-        backgroundColor: '#C85E02', // El naranja exacto de tu FAB
-        borderRadius: 14,
-        paddingVertical: 15,
+        backgroundColor: '#CC5E00',
+        borderRadius: 12,
+        paddingVertical: 16,
         alignItems: 'center',
         justifyContent: 'center',
-        elevation: 2,
     },
     btnComenzarText: {
         color: '#fff',
@@ -349,30 +450,15 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     btnDesbloqueo: {
-        backgroundColor: '#E0F7F7',
-        borderWidth: 1,
-        borderColor: '#B2EBF2',
-        borderRadius: 14,
-        paddingVertical: 14,
+        backgroundColor: '#E0FFFF',
+        borderRadius: 12,
+        paddingVertical: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
     btnDesbloqueoText: {
         color: '#1FA9A6',
-        fontSize: 15,
-        fontWeight: '700',
-    },
-    loadingOverlay: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(255, 255, 255, 0.85)',
-        zIndex: 10,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    loadingText: {
-        marginTop: 12,
-        color: '#1FA9A6',
         fontSize: 16,
-        fontWeight: '600',
+        fontWeight: '700',
     },
 });

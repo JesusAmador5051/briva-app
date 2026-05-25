@@ -29,7 +29,7 @@ export class GeminiService {
     const genAI = new GoogleGenerativeAI(apiKey);
 
     this.model = genAI.getGenerativeModel({
-      model: 'gemini-3.1-flash-lite-preview',
+      model: 'gemini-3.5-flash',
       // Reducir bloqueos por contenido sensible
       safetySettings: [
         {

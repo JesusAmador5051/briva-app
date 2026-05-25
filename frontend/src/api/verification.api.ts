@@ -31,14 +31,15 @@ export const evaluatePhotoFn = async (activityId: string, photoUri: string) => {
 
     formData.append('image', {
         uri: photoUri,
-        name: 'evidencia.jpg',
-        type: 'image/jpeg',
+        name: filename,
+        type: type,
     } as any);
 
     const response = await api.post('/verificacion/foto', formData, {
         headers: {
             'Content-Type': 'multipart/form-data',
         },
+        transformRequest: (data) => data,
     });
 
     return response.data;
@@ -48,6 +49,6 @@ export const manualUnlockFn = async (activityId: string) => {
     const response = await api.post('/verificacion/desbloqueo-manual', {
         activityId,
     });
-    return response.data; // Retorna { waitMinutes: number, message: string }
+    return response.data;
 };
 
