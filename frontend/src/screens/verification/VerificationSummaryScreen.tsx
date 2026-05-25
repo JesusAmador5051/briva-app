@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
     View,
     Text,
@@ -6,11 +6,14 @@ import {
     TouchableOpacity,
     ScrollView,
     SafeAreaView,
+    ActivityIndicator,
+    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Actividad } from '../../types/actividades.types';
 import { CATEGORIA_LABEL } from '../actividad/constants/actividades.cons';
+import { manualUnlockFn } from '../../api/verification.api';
 
 // Helper para formatear duración idéntico al HomeScreen
 const duracionLabel = (minutos: number): string => {
@@ -23,6 +26,8 @@ const duracionLabel = (minutos: number): string => {
 export default function VerificationSummaryScreen({ route, navigation }: any) {
     const insets = useSafeAreaInsets();
     const { actividad }: { actividad: Actividad } = route.params;
+
+    const [isLoading, setIsLoading] = useState(false);
 
     // Generamos dinámicamente la lista de pasos según la configuración de la actividad
     const pasos = useMemo(() => {
@@ -55,9 +60,54 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
         }
     };
 
+    const executeManualUnlock = async () => {
+        
+        if (actividad.routineMode === 'strict' || actividad.routineMode === 'normal') {
+            navigation.navigate('VerificationPenalty', { actividad });
+            return; 
+        }
+        
+        try {
+            setIsLoading(true);
+            const response = await manualUnlockFn(actividad.id);
+            
+            // Mostramos el mensaje que viene desde el backend (depende del RoutineMode)
+            Alert.alert(
+                'Desbloqueo Aplicado',
+                response.message,
+                [
+                    { 
+                        text: 'Entendido', 
+                        // Tras confirmar, lo enviamos al HomeStack
+                        onPress: () => {
+                            navigation.navigate('Tabs', { screen: 'Home' });
+                        }
+                    }
+                ]
+            );
+        } catch (error: any) {
+            Alert.alert(
+                'Error',
+                error.response?.data?.message || 'No se pudo aplicar el desbloqueo manual en este momento.'
+            );
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const handleDesbloqueoManual = () => {
-        // Aquí abriremos el modal de advertencia de desbloqueo manual más adelante
-        alert('Abriendo advertencia de Desbloqueo Manual...');
+        Alert.alert(
+            '⚠️ Desbloqueo Manual',
+            '¿Estás seguro de querer omitir la verificación? Dependiendo de tu nivel de exigencia perderás los XP generados o la actividad se marcará como no completada.',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                { 
+                    text: 'Sí, Omitir', 
+                    style: 'destructive', 
+                    onPress: executeManualUnlock 
+                }
+            ]
+        );
     };
 
     return (
@@ -92,7 +142,9 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
 
                 {/* Badge de Modo Estricto */}
                 <View style={styles.modoEstrictoBadge}>
-                    <Text style={styles.modoEstrictoText}>Modo Estricto</Text>
+                    <Text style={styles.modoEstrictoText}>
+                        Modo {actividad.routineMode === 'strict' ? 'Estricto' : 
+                        actividad.routineMode === 'normal' ? 'Normal' : 'Flexible'}</Text>
                 </View>
             </View>
 
@@ -293,5 +345,18 @@ const styles = StyleSheet.create({
         color: '#1FA9A6',
         fontSize: 15,
         fontWeight: '700',
+    },
+    loadingOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
+        zIndex: 10,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    loadingText: {
+        marginTop: 12,
+        color: '#1FA9A6',
+        fontSize: 16,
+        fontWeight: '600',
     },
 });

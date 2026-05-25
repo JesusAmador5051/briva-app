@@ -200,7 +200,7 @@ export class VerificationService {
     const waitMinutes = MANUAL_UNLOCK_WAIT[activity.routineMode];
 
     // Registrar el intento como desbloqueo manual
-    const attempt = await this.getOrCreateAttempt(activity, user.id);
+    const attempt = await this.getOrCreateAttempt(activity, user.id, true);
     attempt.manualUnlock = true;
     attempt.approved = false;
     attempt.xpBreakdown = {
@@ -285,6 +285,7 @@ export class VerificationService {
   private async getOrCreateAttempt(
     activity: Activity,
     userId: string,
+    ignoreLimit: boolean = false,
   ): Promise<VerificationAttempt> {
     const existing = await this.attemptRepo.findOne({
       where: {
@@ -296,7 +297,7 @@ export class VerificationService {
     });
 
     if (existing) {
-      if (existing.attemptCount >= 3) {
+      if (existing.attemptCount >= 3 && !ignoreLimit) {
         throw new ForbiddenException(
           'Has alcanzado el límite de 3 intentos de verificación',
         );

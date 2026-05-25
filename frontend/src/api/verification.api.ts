@@ -43,3 +43,11 @@ export const evaluatePhotoFn = async (activityId: string, photoUri: string) => {
 
     return response.data;
 };
+
+export const manualUnlockFn = async (activityId: string) => {
+    const response = await api.post('/verificacion/desbloqueo-manual', {
+        activityId,
+    });
+    return response.data; // Retorna { waitMinutes: number, message: string }
+};
+

@@ -100,7 +100,9 @@ function StatusBadge({ status, priority }: { status: Actividad['status']; priori
     const pal = PRIORITY_CARD[priority] ?? PRIORITY_CARD.low;
     return (
         <View style={[styles.badge, { backgroundColor: pal.badgeBg }]}>
-            <Text style={[styles.badgeText, { color: pal.badgeText }]}>{cfg.label}</Text>
+            <Text style={[styles.badgeText, { color: pal.badgeText }]}>
+                {cfg?.label || 'No completada'} 
+            </Text>
         </View>
     );
 }
@@ -186,9 +188,14 @@ function ActividadCard({
                         </View>
                     </View>
 
-                    {actividad.status !== 'completed' && (
-                        <TouchableOpacity style={[styles.btnCompletar, { backgroundColor: pal.border }, ]} onPress={onCompletar}> 
-                            <Text style={styles.btnCompletarText}>{actividad.status === 'pending' ? 'Iniciar / Completar' : 'Completar'}</Text>
+                    {(actividad.status === 'pending' || actividad.status === 'in_progress' || actividad.status === 'overdue') && (
+                        <TouchableOpacity 
+                            style={[styles.btnCompletar, { backgroundColor: pal.border }]} 
+                            onPress={onCompletar}
+                        > 
+                            <Text style={styles.btnCompletarText}>
+                                {actividad.status === 'pending' ? 'Iniciar / Completar' : 'Completar'}
+                            </Text>
                         </TouchableOpacity>
                     )}
                 </View>

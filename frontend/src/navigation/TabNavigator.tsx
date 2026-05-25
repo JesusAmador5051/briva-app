@@ -11,6 +11,7 @@ import VerificationPhotoScreen from '../screens/verification/VerificationPhotoSc
 import VerificationSummaryScreen from '../screens/verification/VerificationSummaryScreen';
 import VerificationQuestionsScreen from '../screens/verification/VerificationQuestionsScreen';
 import ProgresoScreen from '../screens/progreso/ProgresoScreen';
+import VerificationPenaltyScreen from '../screens/verification/VerificationPenaltyScreen';
 
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
@@ -109,6 +110,16 @@ export default function TabNavigator() {
                     animation: 'slide_from_bottom',
                 }}
             />
+
+            <RootStack.Screen
+                name="VerificationPenalty"
+                component={VerificationPenaltyScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
+                    gestureEnabled: false, // Evita que el usuario la cierre deslizando hacia abajo
+                }}
+            />
             <RootStack.Screen
                 name="VerificationPhoto"
                 component={VerificationPhotoScreen}
@@ -125,7 +136,7 @@ export default function TabNavigator() {
                     animation: 'slide_from_bottom',
                 }}
             />
-            
+
             <RootStack.Screen
                 name="CrearActividad"
                 component={require('../screens/actividad/CrearActividadScreen').default}
