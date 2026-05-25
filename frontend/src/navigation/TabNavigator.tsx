@@ -7,7 +7,11 @@ import HomeStack from './HomeStack';
 import ProfileScreen from '../screens/app/ProfileScreen';
 import TimerScreen from '../screens/timer/TimerScreen';
 import BlockedAppsScreen from '../screens/config/BlockedAppsScreen';
+import VerificationPhotoScreen from '../screens/verification/VerificationPhotoScreen';
+import VerificationSummaryScreen from '../screens/verification/VerificationSummaryScreen';
+import VerificationQuestionsScreen from '../screens/verification/VerificationQuestionsScreen';
 import ProgresoScreen from '../screens/progreso/ProgresoScreen';
+import VerificationPenaltyScreen from '../screens/verification/VerificationPenaltyScreen';
 import ActividadesAtrasadasScreen from '../screens/actividad/ActividadesAtrasadasScreen';
 
 const Tab = createBottomTabNavigator();
@@ -117,6 +121,41 @@ export default function TabNavigator() {
                 component={BlockedAppsScreen}
                 options={{ animation: 'slide_from_right' }}
             />
+            <RootStack.Screen
+                name="VerificationSummary"
+                component={VerificationSummaryScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
+                }}
+            />
+
+            <RootStack.Screen
+                name="VerificationPenalty"
+                component={VerificationPenaltyScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
+                    gestureEnabled: false, // Evita que el usuario la cierre deslizando hacia abajo
+                }}
+            />
+            <RootStack.Screen
+                name="VerificationPhoto"
+                component={VerificationPhotoScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
+                }}
+            />
+            <RootStack.Screen
+                name="VerificationQuestions"
+                component={VerificationQuestionsScreen}
+                options={{
+                    presentation: 'fullScreenModal',
+                    animation: 'slide_from_bottom',
+                }}
+            />
+
             <RootStack.Screen
                 name="CrearActividad"
                 component={require('../screens/actividad/CrearActividadScreen').default}

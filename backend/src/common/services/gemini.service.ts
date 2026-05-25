@@ -51,14 +51,19 @@ export class GeminiService {
     activityDescription: string | null,
   ): Promise<PhotoAnalysisResult> {
     const prompt = `Eres un asistente de verificación de actividades de productividad personal.
-El usuario afirma haber completado la siguiente actividad:
-- Título: ${activityTitle}
-- Descripción: ${activityDescription ?? 'Sin descripción'}
+    El usuario afirma haber completado la siguiente actividad:
+    - Título: ${activityTitle}
+    - Descripción: ${activityDescription ?? 'Sin descripción'}
 
-Analiza la imagen proporcionada y determina si es evidencia razonable de que la actividad fue realizada.
-No seas demasiado estricto: si la imagen guarda relación con la actividad aunque sea parcialmente, apruébala.
-Responde ÚNICAMENTE con un JSON válido con esta estructura exacta, sin texto adicional:
-{"approved": true, "reason": "breve explicación en español"}`;
+    Analiza la imagen proporcionada y determina si es evidencia real de que la actividad específica fue realizada.
+
+    REGLAS DE EVALUACIÓN:
+    1. Sé tolerante con la calidad de la luz, rayones o letra fea, pero sé ESTRICTO con la temática del título.
+    2. Si el título o la descripción detallan un tipo de ejercicio matemático específico (ej. "sumas"), la imagen DEBE mostrar operaciones con ese signo (+). Si la imagen muestra operaciones completamente distintas (como multiplicaciones 'x' o divisiones '÷') sin rastro de sumas, debes rechazarla (approved: false).
+    3. Si el título es genérico (ej. "Estudiar" o "Leer"), sé más flexible y aprueba si guarda relación parcial.
+
+    Responde ÚNICAMENTE con un JSON válido con esta estructura exacta, sin texto adicional:
+    {"approved": false, "reason": "breve explicación en español de lo que encontraste y por qué no coincide con el título"}`;
 
     try {
       const result = await this.model.generateContent([
