@@ -6,12 +6,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
+
 import { useConfigStore } from '../../store/configStore';
 import { updateBlockedApps } from '../../api/config';
 import { AppPriorityLevel, BlockedAppItemDto } from '../../types/config.types';
 import { useAppBlocker } from '../../hooks/useAppBlocker';
 
 const InstalledApps = NativeModules.InstalledApps;
+//kotlin
 
 const PRIORIDADES: { value: AppPriorityLevel; label: string; color: string; descripcion: string }[] = [
     { value: 'low', label: 'Baja', color: '#22C55E', descripcion: 'Se bloquean en modo estricto' },
@@ -26,8 +28,10 @@ interface AppInstalada {
 }
 
 export default function BlockedAppsScreen({ navigation }: any) {
+
     const blockedApps = useConfigStore((state) => state.blockedApps);
     const setBlockedApps = useConfigStore((state) => state.setBlockedApps);
+
     const safeInsets = useSafeAreaInsets();
 
     const {
@@ -40,9 +44,11 @@ export default function BlockedAppsScreen({ navigation }: any) {
     const [appsInstaladas, setAppsInstaladas] = useState<AppInstalada[]>([]);
     const [cargandoApps, setCargandoApps] = useState(true);
     const [prioridadActiva, setPrioridadActiva] = useState<AppPriorityLevel>('low');
+
     const [seleccionadas, setSeleccionadas] = useState<Map<string, AppPriorityLevel>>(
         new Map(blockedApps.map((a) => [a.appPackage, a.priorityLevel]))
-    );
+    );//asignamos paquete y prioridad en un map y guardamos las apps
+    
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {

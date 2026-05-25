@@ -1,8 +1,10 @@
 import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet } from 'react-native';
 import { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+
+
 import { loginApi } from '../../api/auth';
 import { useAuthStore } from '../../store/authStore';
-import { Ionicons } from '@expo/vector-icons';
 
 export default function LoginScreen({ navigation }: any) {
     const [error, setError] = useState<string | null>(null);

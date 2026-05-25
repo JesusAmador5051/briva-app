@@ -40,6 +40,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         Constants?.expoConfig?.extra?.eas?.projectId ??
         Constants?.easConfig?.projectId;
       const pushToken = (
+        //push token identificador de expo
         await Notifications.getExpoPushTokenAsync({ projectId })
       ).data;
       const currentAccessToken = get().accessToken;

@@ -1,10 +1,9 @@
 import {
-  View, Text, TextInput, TouchableOpacity, Image, StyleSheet, Alert, KeyboardAvoidingView,
-  Platform, ScrollView
+  View, Text, TextInput, TouchableOpacity, Image, StyleSheet
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-
 import { useState } from 'react';
+
 import { registerApi } from '../../api/auth';
 import { useAuthStore } from '../../store/authStore';
 import { Ionicons } from '@expo/vector-icons';

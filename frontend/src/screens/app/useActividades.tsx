@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+
+
 import { getActividades, deleteActividad } from '../../api/actividades';
 import { Actividad } from '../../types/actividades.types';
 import { toLocalDateString } from '../actividad/utils/fecha';
@@ -12,7 +14,6 @@ export const useActividades = (selectedDate: Date) => {
     const schedulerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const { enableBlocking, disableBlocking } = useAppBlocker();
 
-    // Distinguimos la carga inicial (muestra spinner) de los refetch silenciosos
     const fetchActividades = useCallback(async (silent = false) => {
         if (!silent) setLoading(true);
         setError(null);
@@ -43,8 +44,6 @@ export const useActividades = (selectedDate: Date) => {
 
             setActividades(filtradas);
         } catch (err: any) {
-            // Si es 401 el interceptor de axios ya hizo refresh o deslogueó.
-            // Solo mostramos error si NO es un 401 (para no romper la UI en polls silenciosos)
             if (err?.response?.status !== 401) {
                 setError(err?.response?.data?.message ?? 'Error al cargar actividades');
             }
@@ -53,12 +52,11 @@ export const useActividades = (selectedDate: Date) => {
         }
     }, [selectedDate]);
 
-    // Carga inicial con spinner
     useEffect(() => {
         fetchActividades(false);
     }, [fetchActividades]);
 
-    // Poll silencioso cada 30s — no muestra loading ni borra la lista actual
+
     useEffect(() => {
         const interval = setInterval(() => {
             fetchActividades(true);
@@ -97,6 +95,7 @@ export const useActividades = (selectedDate: Date) => {
 
             if (actividadActiva) {
                 enableBlocking();
+                
             } else {
                 disableBlocking();
             }
@@ -109,6 +108,7 @@ export const useActividades = (selectedDate: Date) => {
             if (schedulerRef.current) clearInterval(schedulerRef.current);
         };
     }, [actividades, selectedDate]);
+    //para nativas de android esta checando actividades o la fecha y manda a bloquear
 
     const eliminarActividad = useCallback(async (id: string): Promise<boolean> => {
         try {

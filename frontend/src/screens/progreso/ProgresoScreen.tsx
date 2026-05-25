@@ -10,12 +10,10 @@ import {
 import { useState, useEffect, useCallback } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-    getGamificacionSummary,
-    getHistorial,
-    GamificacionSummary,
-    HistorialEntry,
-} from '../../api/gamificacion';
+
+
+
+import { getGamificacionSummary,getHistorial, GamificacionSummary,HistorialEntry } from '../../api/gamificacion';
 
 const DIAS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'HOY'];
 
@@ -96,9 +94,7 @@ export default function ProgresoScreen() {
     };
 
     const nivel = summary ? getNivel(summary.xp) : null;
-    const progreso = nivel && summary
-        ? (summary.xp - nivel.min) / (nivel.max - nivel.min)
-        : 0;
+    const progreso = nivel && summary ? (summary.xp - nivel.min) / (nivel.max - nivel.min): 0;
 
     const rachasSemana = DIAS.map((_, i) => {
         if (!summary) return false;

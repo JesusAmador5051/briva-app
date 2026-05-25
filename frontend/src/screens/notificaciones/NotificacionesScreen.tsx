@@ -12,6 +12,7 @@ import {
   import { Ionicons } from '@expo/vector-icons';
   import { useSafeAreaInsets } from 'react-native-safe-area-context';
   import { useState, useEffect } from 'react';
+
   import { useConfigStore } from '../../store/configStore';
   import { updateConfig } from '../../api/config';
   import { NotificationConfig } from '../../types/config.types';
@@ -21,10 +22,11 @@ import {
   
   export default function NotificacionesScreen({ navigation }: any) {
     const insets = useSafeAreaInsets();
+
+
     const config = useConfigStore((state) => state.config);
     const setConfig = useConfigStore((state) => state.setConfig);
   
-    // Estado local derivado de la config del store
     const [notif, setNotif] = useState<NotificationConfig>({
       globalEnabled: true,
       notifyUpcoming: true,
@@ -109,7 +111,7 @@ import {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+
         <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
@@ -124,7 +126,6 @@ import {
         </View>
   
         <View style={styles.content}>
-          {/* Global toggle */}
           <Text style={styles.seccionTitulo}>General</Text>
           <View style={styles.card}>
             <View style={styles.switchRow}>
@@ -145,7 +146,6 @@ import {
             </View>
           </View>
   
-          {/* Tipos de notificación */}
           <Text style={[styles.seccionTitulo, disabled && styles.seccionTituloDisabled]}>
             Tipos de alerta
           </Text>
@@ -193,7 +193,6 @@ import {
             </View>
           </View>
   
-          {/* Anticipación */}
           {notif.globalEnabled && notif.notifyUpcoming && (
             <>
               <Text style={styles.seccionTitulo}>Anticipación</Text>
@@ -244,7 +243,6 @@ import {
             </>
           )}
   
-          {/* Horario de silencio */}
           <Text style={[styles.seccionTitulo, disabled && styles.seccionTituloDisabled]}>
             Horario de silencio
           </Text>
@@ -315,7 +313,6 @@ import {
             )}
           </View>
   
-          {/* Botón guardar */}
           <TouchableOpacity
             style={[styles.btnGuardar, saving && { opacity: 0.6 }]}
             onPress={guardar}
