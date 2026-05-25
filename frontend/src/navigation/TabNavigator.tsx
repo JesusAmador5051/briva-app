@@ -7,6 +7,7 @@ import HomeStack from './HomeStack';
 import ProfileScreen from '../screens/app/ProfileScreen';
 import TimerScreen from '../screens/timer/TimerScreen';
 import BlockedAppsScreen from '../screens/config/BlockedAppsScreen';
+import NotificacionesScreen from '../screens/notificaciones/NotificacionesScreen';
 import VerificationPhotoScreen from '../screens/verification/VerificationPhotoScreen';
 import VerificationSummaryScreen from '../screens/verification/VerificationSummaryScreen';
 import VerificationQuestionsScreen from '../screens/verification/VerificationQuestionsScreen';
@@ -119,6 +120,11 @@ export default function TabNavigator() {
             <RootStack.Screen
                 name="BlockedApps"
                 component={BlockedAppsScreen}
+                options={{ animation: 'slide_from_right' }}
+            />
+            <RootStack.Screen
+                name="Notificaciones"
+                component={NotificacionesScreen}
                 options={{ animation: 'slide_from_right' }}
             />
             <RootStack.Screen
