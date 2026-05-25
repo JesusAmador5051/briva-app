@@ -2,7 +2,6 @@ import api from './axios';
 import {
     UserConfig,
     UpdateConfigDto,
-    UpdateRoutineModeDto,
     BlockedAppItemDto,
     RoutineMode,
     BlockedApp,

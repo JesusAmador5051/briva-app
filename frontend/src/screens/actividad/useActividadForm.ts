@@ -9,7 +9,6 @@ import { formatearFechaLocal } from './utils/fecha';
 export function useActividadForm(actividadInicial?: Actividad) {
 
     const config = useConfigStore((state) => state.config);
-    // ← jala directo del backend
 
 
     const [pasoActual, setPasoActual] = useState(1);
@@ -37,7 +36,6 @@ export function useActividadForm(actividadInicial?: Actividad) {
     const [pomodoroDescanso, setPomodoroDescanso] = useState(String(actividadInicial?.pomodoroConfig?.shortBreakMinutes ?? config?.pomodoroDefaults?.shortBreakMinutes));
     const [pomodoroLargo, setPomodoroLargo] = useState(String(actividadInicial?.pomodoroConfig?.longBreakMinutes ?? config?.pomodoroDefaults?.longBreakMinutes));
     const [pomodoroCiclos, setPomodoroCiclos] = useState(String(actividadInicial?.pomodoroConfig?.cyclesBeforeLongBreak ?? config?.pomodoroDefaults?.cycles));
-    // Y borra el useEffect completo
     const validarPaso = (paso: number): boolean => {
         const erroresNuevos: Record<string, boolean> = {};
     
@@ -83,7 +81,8 @@ export function useActividadForm(actividadInicial?: Actividad) {
         const payload = {
             title: titulo.trim(),
             description: descripcion.trim(),
-            startDatetime: formatearFechaLocal(fechaHora),            estimatedDuration: Number(duracion),
+            startDatetime: formatearFechaLocal(fechaHora),            
+            estimatedDuration: Number(duracion),
             priority: prioridad,
             category: categoria,
             verificationMethod: verificacion,
@@ -109,7 +108,6 @@ export function useActividadForm(actividadInicial?: Actividad) {
                 return creada;
             }
         } catch (err: any) {
-            // ── Manejo especial del conflicto de horario ──
             if (err?.response?.status === 409) {
                 const conflicto = err.response.data.conflict;
                 const horaConflicto = new Date(conflicto.startDatetime).toLocaleTimeString('es-MX', {
@@ -118,7 +116,6 @@ export function useActividadForm(actividadInicial?: Actividad) {
                     hour12: true,
                 });
 
-                // Retornamos una promesa que se resuelve cuando el usuario decide
                 return new Promise((resolve) => {
                     Alert.alert(
                         'Conflicto de horario',
@@ -127,14 +124,13 @@ export function useActividadForm(actividadInicial?: Actividad) {
                             {
                                 text: 'Cancelar',
                                 style: 'cancel',
-                                onPress: () => resolve(false), // no hace nada
+                                onPress: () => resolve(false), 
                             },
                             {
                                 text: 'Crear de todas formas',
                                 style: 'destructive',
                                 onPress: async () => {
                                     try {
-                                        // mismo payload pero con forceCreate: true
                                         const creada = await createActividad({ ...payload, forceCreate: true });
                                         resolve(creada);
                                     } catch (err2: any) {
@@ -149,7 +145,6 @@ export function useActividadForm(actividadInicial?: Actividad) {
                 });
             }
 
-            // Cualquier otro error
             const msg = err?.response?.data?.message ?? 'Error al guardar';
             Alert.alert('Error', Array.isArray(msg) ? msg.join('\n') : msg);
             return false;

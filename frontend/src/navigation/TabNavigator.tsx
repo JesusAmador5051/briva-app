@@ -8,6 +8,7 @@ import ProfileScreen from '../screens/app/ProfileScreen';
 import TimerScreen from '../screens/timer/TimerScreen';
 import BlockedAppsScreen from '../screens/config/BlockedAppsScreen';
 import ProgresoScreen from '../screens/progreso/ProgresoScreen';
+import ActividadesAtrasadasScreen from '../screens/actividad/ActividadesAtrasadasScreen';
 
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
@@ -20,6 +21,26 @@ function FabButton({ onPress }: { onPress: () => void }) {
     );
 }
 
+// Stack para Atrasadas (necesita EditarActividad accesible)
+const AtrasadasStack = createNativeStackNavigator();
+
+function AtrasadasStackScreen() {
+    return (
+        <AtrasadasStack.Navigator screenOptions={{ headerShown: false }}>
+            <AtrasadasStack.Screen
+                name="AtrasadasMain"
+                component={ActividadesAtrasadasScreen}
+                initialParams={{ esTab: true }}
+            />
+            <AtrasadasStack.Screen
+                name="EditarActividad"
+                component={require('../screens/actividad/EditarActividadScreen').default}
+                options={{ animation: 'slide_from_right' }}
+            />
+        </AtrasadasStack.Navigator>
+    );
+}
+
 // Pantalla vacía para el tab central — nunca se renderiza
 function EmptyScreen() { return null; }
 
@@ -28,9 +49,7 @@ function Tabs({ navigation }: any) {
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
-                tabBarItemStyle: {
-                    flex: 1,
-                },
+                tabBarItemStyle: { flex: 1 },
                 headerShown: false,
                 tabBarActiveTintColor: '#1FA9A6',
                 tabBarInactiveTintColor: '#aaa',
@@ -43,14 +62,10 @@ function Tabs({ navigation }: any) {
                 tabBarIcon: ({ focused, color, size }) => {
                     if (route.name === 'Home')
                         return <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />;
+                    if (route.name === 'Atrasadas')
+                        return <Ionicons name={focused ? 'alert-circle' : 'alert-circle-outline'} size={size} color={color} />;
                     if (route.name === 'Progreso')
-                        return (
-                            <Ionicons
-                                name={focused ? 'stats-chart' : 'stats-chart-outline'}
-                                size={size}
-                                color={color}
-                            />
-                        );
+                        return <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={size} color={color} />;
                     if (route.name === 'Profile')
                         return <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />;
                     return null;
@@ -59,13 +74,19 @@ function Tabs({ navigation }: any) {
         >
             <Tab.Screen name="Home" component={HomeStack} options={{ tabBarLabel: 'Inicio' }} />
 
-            {/* Tab central — solo el FAB, sin label ni ícono normal */}
+            <Tab.Screen
+                name="Atrasadas"
+                component={AtrasadasStackScreen}
+                options={{ tabBarLabel: 'Atrasadas' }}
+            />
+
+            {/* Tab central (posición 3 de 5) — solo el FAB */}
             <Tab.Screen
                 name="Agregar"
                 component={EmptyScreen}
                 options={{
                     tabBarLabel: '',
-                    tabBarButton: (props) => (
+                    tabBarButton: () => (
                         <View style={styles.fabContainer}>
                             <FabButton onPress={() => navigation.navigate('CrearActividad')} />
                         </View>
@@ -94,9 +115,7 @@ export default function TabNavigator() {
             <RootStack.Screen
                 name="BlockedApps"
                 component={BlockedAppsScreen}
-                options={{
-                    animation: 'slide_from_right',
-                }}
+                options={{ animation: 'slide_from_right' }}
             />
             <RootStack.Screen
                 name="CrearActividad"

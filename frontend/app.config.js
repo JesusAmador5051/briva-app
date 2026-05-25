@@ -2,6 +2,7 @@ export default {
   expo: {
     name: "BRIVA",
     slug: "BRIVA",
+    scheme: "briva",  // ← agregar esta línea
     owner: "briva-team",
     version: "1.0.0",
     orientation: "portrait",
@@ -31,19 +32,23 @@ export default {
     },
     plugins: [
       "expo-secure-store",
+      "expo-web-browser",
       "@react-native-community/datetimepicker",
       [
         "expo-build-properties",
         {
           android: {
             ndkVersion: "26.1.10909125",
+            agpVersion: "8.3.2",
+      
           },
         },
       ],
       "./plugins/withAppBlocker",
     ],
     extra: {
-      apiUrl: process.env.API_URL || "http://10.41.16.156:3000/api",
+      apiUrl: process.env.API_URL || "http://192.168.1.77:3000/api",
+      googleAndroidClientId: process.env.GOOGLE_ANDROID_CLIENT_ID,
       eas: {
         projectId: "65a6fcce-ab00-499c-b4d0-4acc72e0df36",
       },

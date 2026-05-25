@@ -247,7 +247,8 @@ export default function HomeScreen({ navigation, route }: any) {
     }, [navigation, refetch]);
 
     const irAAtrasadas = () => {
-        navigation.navigate('ActividadesAtrasadas');
+        // Navegar al tab de Atrasadas (ya no es un stack screen del Home)
+        navigation.navigate('Atrasadas');
     };
 
     return (

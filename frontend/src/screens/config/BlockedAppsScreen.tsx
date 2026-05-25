@@ -14,9 +14,9 @@ import { useAppBlocker } from '../../hooks/useAppBlocker';
 const InstalledApps = NativeModules.InstalledApps;
 
 const PRIORIDADES: { value: AppPriorityLevel; label: string; color: string; descripcion: string }[] = [
-    { value: 'low',    label: 'Baja',   color: '#22C55E', descripcion: 'Se bloquean en modo estricto' },
-    { value: 'medium', label: 'Media',  color: '#F59E0B', descripcion: 'Se bloquean en modo normal y estricto' },
-    { value: 'high',   label: 'Alta',   color: '#EF4444', descripcion: 'Se bloquean siempre' },
+    { value: 'low', label: 'Baja', color: '#22C55E', descripcion: 'Se bloquean en modo estricto' },
+    { value: 'medium', label: 'Media', color: '#F59E0B', descripcion: 'Se bloquean en modo normal y estricto' },
+    { value: 'high', label: 'Alta', color: '#EF4444', descripcion: 'Se bloquean siempre' },
 ];
 
 interface AppInstalada {
@@ -26,9 +26,9 @@ interface AppInstalada {
 }
 
 export default function BlockedAppsScreen({ navigation }: any) {
-    const blockedApps    = useConfigStore((state) => state.blockedApps);
+    const blockedApps = useConfigStore((state) => state.blockedApps);
     const setBlockedApps = useConfigStore((state) => state.setBlockedApps);
-    const safeInsets     = useSafeAreaInsets();
+    const safeInsets = useSafeAreaInsets();
 
     const {
         allPermissionsGranted,
@@ -38,9 +38,9 @@ export default function BlockedAppsScreen({ navigation }: any) {
     } = useAppBlocker();
 
     const [appsInstaladas, setAppsInstaladas] = useState<AppInstalada[]>([]);
-    const [cargandoApps, setCargandoApps]     = useState(true);
+    const [cargandoApps, setCargandoApps] = useState(true);
     const [prioridadActiva, setPrioridadActiva] = useState<AppPriorityLevel>('low');
-    const [seleccionadas, setSeleccionadas]     = useState<Map<string, AppPriorityLevel>>(
+    const [seleccionadas, setSeleccionadas] = useState<Map<string, AppPriorityLevel>>(
         new Map(blockedApps.map((a) => [a.appPackage, a.priorityLevel]))
     );
     const [saving, setSaving] = useState(false);
@@ -94,11 +94,9 @@ export default function BlockedAppsScreen({ navigation }: any) {
                 ([appPackage, priorityLevel]) => ({ appPackage, priorityLevel })
             );
 
-            // 1. Guardar en backend
             const actualizadas = await updateBlockedApps(apps);
             setBlockedApps(actualizadas);
 
-            // 2. Sincronizar con el servicio nativo
             const packageNames = Array.from(seleccionadas.keys());
             await syncBlockedApps(packageNames);
 
@@ -115,7 +113,6 @@ export default function BlockedAppsScreen({ navigation }: any) {
         <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
             <View style={{ height: safeInsets.top, backgroundColor: '#fff' }} />
 
-            {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                     <Ionicons name="arrow-back" size={24} color="#1FA9A6" />
@@ -133,7 +130,6 @@ export default function BlockedAppsScreen({ navigation }: any) {
                 contentContainerStyle={{ padding: 16, paddingBottom: safeInsets.bottom + 80 }}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Banner de permisos — solo si faltan */}
                 {!allPermissionsGranted && (
                     <View style={styles.permisoBanner}>
                         <Ionicons name="warning-outline" size={18} color="#C85E02" />
@@ -169,7 +165,6 @@ export default function BlockedAppsScreen({ navigation }: any) {
                     </View>
                 )}
 
-                {/* Selector de prioridad */}
                 <View style={styles.prioridadRow}>
                     {PRIORIDADES.map((p) => (
                         <TouchableOpacity
@@ -193,7 +188,6 @@ export default function BlockedAppsScreen({ navigation }: any) {
                     ))}
                 </View>
 
-                {/* Descripción */}
                 <View style={styles.descripcionBox}>
                     <Ionicons name="warning-outline" size={14} color="#C85E02" />
                     <Text style={styles.descripcionText}>
@@ -205,7 +199,6 @@ export default function BlockedAppsScreen({ navigation }: any) {
                     Apps para prioridad {PRIORIDADES.find((p) => p.value === prioridadActiva)?.label.toLowerCase()}
                 </Text>
 
-                {/* Lista */}
                 {cargandoApps ? (
                     <View style={styles.loadingBox}>
                         <ActivityIndicator size="large" color="#1FA9A6" />
@@ -263,7 +256,6 @@ export default function BlockedAppsScreen({ navigation }: any) {
                 )}
             </ScrollView>
 
-            {/* Botón guardar */}
             <View style={[styles.footerBtn, { paddingBottom: safeInsets.bottom + 16 }]}>
                 <TouchableOpacity
                     style={[styles.btnGuardar, saving && { opacity: 0.6 }]}

@@ -40,10 +40,8 @@ export default function TimerScreen({ navigation, route }: any) {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }}>
             <View style={{ height: insets.top, backgroundColor: 'transparent' }} />
     
-            {/* Modal card flotante */}
             <View style={styles.modalWrapper}>
     
-                {/* Header */}
                 <View style={styles.header}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                         <Ionicons name="arrow-back" size={24} color="#fff" />
@@ -54,23 +52,19 @@ export default function TimerScreen({ navigation, route }: any) {
                     <View style={{ width: 32 }} />
                 </View>
     
-                {/* Subtitulo actividad */}
                 <Text style={styles.subtitulo} numberOfLines={1}>
                     {actividad.title}
                     {sesion && ` - ${sesion.status === 'running' ? 'En curso' : sesion.status === 'paused' ? 'Pausado' : 'Finalizado'}`}
                 </Text>
     
-                {/* Card principal */}
                 <View style={styles.card}>
     
-                    {/* Imagen mascota */}
                     <Image
                         source={require('../../../assets/stickWork.png')}
                         style={styles.mascota}
                         resizeMode="contain"
                     />
     
-                    {/* Reloj */}
                     <Text style={styles.reloj}>
                         {esPomodoro && corriendo
                             ? formatearTiempo(segundosFase())
@@ -78,14 +72,12 @@ export default function TimerScreen({ navigation, route }: any) {
                         }
                     </Text>
     
-                    {/* Fase actual */}
                     {esPomodoro && sesion?.currentPhase && (
                         <Text style={[styles.faseLabel, { color: colorFase }]}>
                             {FASE_LABEL[faseActual]}
                         </Text>
                     )}
     
-                    {/* Círculos de ciclos pomodoro */}
                     {esPomodoro && (
                         <View style={styles.ciclosRow}>
                             {Array.from({ length: totalCiclos }).map((_, i) => {
@@ -112,10 +104,8 @@ export default function TimerScreen({ navigation, route }: any) {
                         </View>
                     )}
     
-                    {/* Botones de control */}
                     <View style={styles.controlesRow}>
     
-                        {/* Sin iniciar */}
                         {sinIniciar && (
                             <TouchableOpacity
                                 style={[styles.btnGrande, { backgroundColor: '#1FA9A6' }, loading && { opacity: 0.6 }]}
@@ -126,7 +116,6 @@ export default function TimerScreen({ navigation, route }: any) {
                             </TouchableOpacity>
                         )}
     
-                        {/* Corriendo */}
                         {corriendo && (
                             <>
                                 <TouchableOpacity
@@ -156,7 +145,6 @@ export default function TimerScreen({ navigation, route }: any) {
                             </>
                         )}
     
-                        {/* Pausado */}
                         {pausado && (
                             <>
                                 <TouchableOpacity
@@ -178,7 +166,6 @@ export default function TimerScreen({ navigation, route }: any) {
                         )}
                     </View>
     
-                    {/* Botón continuar / total tiempo */}
                     {(corriendo || pausado) && (
                         <TouchableOpacity
                             style={[styles.btnContinuar, loading && { opacity: 0.6 }]}
@@ -189,7 +176,6 @@ export default function TimerScreen({ navigation, route }: any) {
                         </TouchableOpacity>
                     )}
     
-                    {/* Finalizado */}
                     {finalizado && (
                         <View style={styles.finalizadoBox}>
                             <Ionicons name="checkmark-circle" size={48} color="#16A34A" />
@@ -220,7 +206,7 @@ const styles = StyleSheet.create({
         marginVertical: 24,
         backgroundColor: '#E8FFFF',
         borderRadius: 24,
-        overflow: 'hidden',       // recorta el header en las esquinas
+        overflow: 'hidden',       
         shadowColor: '#000',
         shadowOpacity: 0.3,
         shadowRadius: 20,
@@ -283,7 +269,7 @@ const styles = StyleSheet.create({
     },
     ciclosRow: {
         flexDirection: 'row',
-        flexWrap: 'wrap',        // ← si no caben, bajan a la siguiente fila
+        flexWrap: 'wrap',        
         justifyContent: 'center',
         gap: 12,
         marginBottom: 24,

@@ -197,9 +197,9 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     mascot: {
-        width: 800,
+        width: 300,
         height: 600,
-        marginTop: -150,
+        marginTop: -130,
         marginRight: 290,
     },
     errorBox: {

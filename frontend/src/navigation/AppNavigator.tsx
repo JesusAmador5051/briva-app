@@ -27,9 +27,7 @@ export default function AppNavigator() {
             const type = response.notification.request.content.data?.type;
             if (type === 'rescheduling' || type === 'overdue_reminder') {
                 if (navigationRef.isReady()) {
-                    navigationRef.navigate('Home', {
-                        screen: 'ActividadesAtrasadas',
-                    });
+                    navigationRef.navigate('Atrasadas');
                 }
             }
         });

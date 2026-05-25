@@ -6,7 +6,7 @@ import {
     StyleSheet,
     ScrollView,
     Switch,
-    Alert,
+    
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -17,7 +17,6 @@ import { Actividad } from '../../types/actividades.types';
 import { useActividadForm } from './useActividadForm';
 import { CATEGORIAS, PRIORIDADES, TIMER_TYPES, VERIFICACIONES } from './constants/actividades.cons';
 
-// actividad desde route.params
 export default function EditarActividadScreen({ navigation, route }: any) {
     const actividad: Actividad = route.params.actividad;
     const insets = useSafeAreaInsets();
@@ -405,7 +404,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
     );
 }
 
-// ── Estilos: exactamente los mismos que CrearActividadScreen ──
 const styles = StyleSheet.create({
     headerCard: {
         backgroundColor: '#fff',

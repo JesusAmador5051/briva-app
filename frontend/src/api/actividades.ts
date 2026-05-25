@@ -1,5 +1,6 @@
 import api from './axios';
 import { Actividad, CrearActividad,GetActividadesParams,ListadoActividadesResponse, ActividadResponse } from '../types/actividades.types';
+import { AtrasadasResponse, SiguienteEspacioResponse, GetAtrasadasParams, ReprogramarBody } from '../types/actividades.types';
 
 export const createActividad = async (data:CrearActividad): Promise<Actividad> => {
     const response = await api.post<Actividad>('/actividades',data)
@@ -25,8 +26,6 @@ export const deleteActividad = async (id: string): Promise<void> => {
     await api.delete(`/actividades/${id}`);
 };
 
-// ── HU-08: Actividades atrasadas ─────────────────────────────────────────────
-import { AtrasadasResponse, SiguienteEspacioResponse, GetAtrasadasParams, ReprogramarBody } from '../types/actividades.types';
 
 export const getAtrasadas = async (params?: GetAtrasadasParams): Promise<AtrasadasResponse> => {
     const response = await api.get<AtrasadasResponse>('/actividades/atrasadas', { params });

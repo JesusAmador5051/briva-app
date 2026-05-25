@@ -3,11 +3,7 @@ import { Actividad } from '../types/actividades.types';
 
 const AppBlocker = NativeModules.AppBlocker;
 
-/**
- * Guarda los rangos horarios de actividades con bloqueo en SharedPreferences.
- * El AccessibilityService los leerá para bloquear apps aunque la app esté cerrada.
- * Es una función pura (sin hooks) para poder llamarla desde cualquier lugar.
- */
+
 export const syncScheduledActivities = async (actividades: Actividad[]): Promise<void> => {
     try {
         if (!AppBlocker) return;

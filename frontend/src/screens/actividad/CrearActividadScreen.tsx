@@ -6,7 +6,6 @@ import {
     StyleSheet,
     ScrollView,
     Switch,
-    Alert,
 } from 'react-native';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -429,8 +428,6 @@ const styles = StyleSheet.create({
     backBtn: {
         padding: 4,
     },
-
-    // ── Titulo ──
     headerTitulo: {
         fontSize: 30,
         fontWeight: '900',

@@ -12,8 +12,9 @@ export const useActividades = (selectedDate: Date) => {
     const schedulerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const { enableBlocking, disableBlocking } = useAppBlocker();
 
-    const fetchActividades = useCallback(async () => {
-        setLoading(true);
+    // Distinguimos la carga inicial (muestra spinner) de los refetch silenciosos
+    const fetchActividades = useCallback(async (silent = false) => {
+        if (!silent) setLoading(true);
         setError(null);
         try {
             const inicioDia = new Date(selectedDate);
@@ -42,24 +43,30 @@ export const useActividades = (selectedDate: Date) => {
 
             setActividades(filtradas);
         } catch (err: any) {
-            setError(err?.response?.data?.message ?? 'Error al cargar actividades');
+            // Si es 401 el interceptor de axios ya hizo refresh o deslogueó.
+            // Solo mostramos error si NO es un 401 (para no romper la UI en polls silenciosos)
+            if (err?.response?.status !== 401) {
+                setError(err?.response?.data?.message ?? 'Error al cargar actividades');
+            }
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [selectedDate]);
 
-    // Recargar actividades cada 30s para detectar cambios externos (ej. Postman)
+    // Carga inicial con spinner
     useEffect(() => {
-        fetchActividades();
+        fetchActividades(false);
+    }, [fetchActividades]);
+
+    // Poll silencioso cada 30s — no muestra loading ni borra la lista actual
+    useEffect(() => {
         const interval = setInterval(() => {
-            fetchActividades();
+            fetchActividades(true);
         }, 30_000);
         return () => clearInterval(interval);
     }, [fetchActividades]);
 
     // ── Sincronizar horarios con el nativo cada vez que carguen actividades ──
-    // Esto persiste los rangos en SharedPreferences para que el
-    // AccessibilityService pueda bloquear aunque la app esté cerrada
     useEffect(() => {
         if (actividades.length === 0) return;
         syncScheduledActivities(actividades);
@@ -72,7 +79,6 @@ export const useActividades = (selectedDate: Date) => {
             const hoy = toLocalDateString(now);
             const fechaSeleccionada = toLocalDateString(selectedDate);
 
-            // Solo aplica si estamos viendo actividades de hoy
             if (hoy !== fechaSeleccionada) {
                 disableBlocking();
                 return;
@@ -101,10 +107,6 @@ export const useActividades = (selectedDate: Date) => {
 
         return () => {
             if (schedulerRef.current) clearInterval(schedulerRef.current);
-            // ← NO llamar disableBlocking() aquí:
-            // el nativo (BlockingScheduler) ya controla el estado cuando
-            // la app está cerrada. Si lo llamamos al desmontar, desactivaría
-            // el bloqueo justo antes de que el nativo tome el control.
         };
     }, [actividades, selectedDate]);
 
@@ -129,7 +131,7 @@ export const useActividades = (selectedDate: Date) => {
         actividades,
         loading,
         error,
-        refetch: fetchActividades,
+        refetch: () => fetchActividades(false),
         eliminarActividad,
         actualizarActividad,
     };
