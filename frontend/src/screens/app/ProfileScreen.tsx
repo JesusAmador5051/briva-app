@@ -53,7 +53,7 @@ export default function ProfileScreen({ navigation }: any) {
     const [request, response, promptAsync] = AuthSession.useAuthRequest({
         clientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID!,
         scopes: ['https://www.googleapis.com/auth/calendar'],
-        redirectUri: 'https://auth.expo.io/@briva-team/BRIVA',
+        redirectUri: 'https://auth.expo.io/@briva-teams/BRIVA',
         extraParams: {
             access_type: 'offline',
             prompt: 'consent',
@@ -153,15 +153,16 @@ export default function ProfileScreen({ navigation }: any) {
 
     return (
         <>
-            <ScrollView
-                style={{ flex: 1, backgroundColor: '#E8FFFF' }}
-                contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-                showsVerticalScrollIndicator={false}
-            >
+            <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
                 <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-                    <Text style={styles.headerTitle}>Mi Perfil</Text>
+                    <Text style={styles.headerTitle}><Text style={{color:'#0D1B3E'}}>Mi </Text><Text style={{color:'#1FA9A6'}}>Perfil</Text></Text>
                     <Text style={styles.headerSub}>Configuración y preferencias</Text>
                 </View>
+                <ScrollView
+                    style={{ flex: 1 }}
+                    contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+                    showsVerticalScrollIndicator={false}
+                >
 
                 <View style={styles.content}>
                     {!allPermissionsGranted && (
@@ -254,7 +255,19 @@ export default function ProfileScreen({ navigation }: any) {
                         </TouchableOpacity>
                     </View>
 
-                    {/* ── Google Calendar ── */}
+                    <Text style={styles.seccionTitulo}>Notificaciones</Text>
+                    <View style={styles.card}>
+                        <TouchableOpacity
+                            style={styles.navRow}
+                            onPress={() => navigation.navigate('Notificaciones')}
+                        >
+                            <Ionicons name="notifications-outline" size={20} color="#1FA9A6" />
+                            <Text style={styles.navRowText}>Configurar notificaciones</Text>
+                            <Ionicons name="chevron-forward" size={18} color="#aaa" />
+                        </TouchableOpacity>
+                    </View>
+
+                                        {/* ── Google Calendar ── */}
                     <Text style={styles.seccionTitulo}>Google Calendar</Text>
                     <View style={styles.card}>
                         {gcLoading ? (
@@ -342,7 +355,8 @@ export default function ProfileScreen({ navigation }: any) {
                     </View>
 
                 </View>
-            </ScrollView>
+                </ScrollView>
+            </View>
 
             <Modal
                 visible={modalLogout}

@@ -349,9 +349,9 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
     }, [navigation]);
 
     return (
-        <View style={[s.container, { paddingTop: insets.top }]}>
+        <View style={s.container}>
             {/* Header */}
-            <View style={s.header}>
+            <View style={[s.header, { paddingTop: insets.top + 8 }]}>
                 {!esTab && (
                     <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
                         <Ionicons name="chevron-back" size={24} color="#0D1B3E" />
@@ -359,7 +359,7 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
                 )}
                 <View style={{ flex: 1 }}>
                     <Text style={s.headerTitle}>
-                        Atrasadas <Text style={{ color: '#1FA9A6' }}>/ Pospuestas</Text>
+                        <Text style={{ color: '#0D1B3E' }}>Mis </Text><Text style={{ color: '#1FA9A6' }}>Atrasadas</Text>
                     </Text>
                     {!loading && (
                         <Text style={s.headerSub}>
@@ -369,7 +369,6 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
                 </View>
             </View>
 
-            {/* Contenido */}
             {loading && actividades.length === 0 ? (
                 <View style={s.centered}>
                     <ActivityIndicator color="#1FA9A6" size="large" />
@@ -433,14 +432,14 @@ const s = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: '#fff',
-        paddingHorizontal: 16,
+        paddingHorizontal: 20,
         paddingVertical: 14,
         borderBottomWidth: 1,
         borderBottomColor: '#E5E7EB',
         gap: 8,
     },
     backBtn: { padding: 4 },
-    headerTitle: { fontSize: 18, fontWeight: '700', color: '#0D1B3E' },
+    headerTitle: { fontSize: 32, fontWeight: '900', color: '#0D1B3E' },
     headerSub: { fontSize: 13, color: '#888', marginTop: 2 },
     centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 },
     errorText: { fontSize: 14, color: '#EF4444', textAlign: 'center' },

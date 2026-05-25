@@ -6,7 +6,6 @@ import {
     StyleSheet,
     ScrollView,
     Switch,
-    
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -25,6 +24,7 @@ export default function EditarActividadScreen({ navigation, route }: any) {
 
     const {
         pasoActual, errors,
+        isStrict,
         titulo, setTitulo,
         descripcion, setDescripcion,
         categoria, setCategoria,
@@ -45,7 +45,6 @@ export default function EditarActividadScreen({ navigation, route }: any) {
 
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
-
 
     const handleCambioFecha = (_event: any, selectedDate?: Date) => {
         setMostrarFecha(false);
@@ -332,18 +331,47 @@ export default function EditarActividadScreen({ navigation, route }: any) {
                             </View>
 
                             <Text style={styles.label}>Verificacion</Text>
+
+                            {/* Banner informativo solo en modo strict */}
+                            {isStrict && (
+                                <View style={styles.strictBanner}>
+                                    <Ionicons name="lock-closed" size={14} color="#993C1D" />
+                                    <Text style={styles.strictBannerText}>
+                                        Modo estricto: se requiere foto + preguntas en todas las actividades.
+                                    </Text>
+                                </View>
+                            )}
+
                             <View style={styles.chipRow}>
-                                {VERIFICACIONES.map((v) => (
-                                    <TouchableOpacity
-                                        key={v.value}
-                                        onPress={() => setVerificacion(v.value)}
-                                        style={[styles.chip, verificacion === v.value && styles.chipActivo]}
-                                    >
-                                        <Text style={[styles.chipText, verificacion === v.value && styles.chipTextActivo]}>
-                                            {v.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
+                                {VERIFICACIONES.map((v) => {
+                                    const esSeleccionado = verificacion === v.value;
+                                    const bloqueado = isStrict && v.value !== 'both';
+                                    return (
+                                        <TouchableOpacity
+                                            key={v.value}
+                                            onPress={() => { if (!bloqueado) setVerificacion(v.value); }}
+                                            style={[
+                                                styles.chip,
+                                                esSeleccionado && !bloqueado && styles.chipActivo,
+                                                esSeleccionado && isStrict && styles.chipStrictActivo,
+                                                bloqueado && styles.chipBloqueado,
+                                            ]}
+                                            activeOpacity={bloqueado ? 1 : 0.7}
+                                        >
+                                            {isStrict && v.value === 'both' && (
+                                                <Ionicons name="lock-closed" size={12} color="#993C1D" style={{ marginRight: 4 }} />
+                                            )}
+                                            <Text style={[
+                                                styles.chipText,
+                                                esSeleccionado && !bloqueado && styles.chipTextActivo,
+                                                esSeleccionado && isStrict && styles.chipTextStrict,
+                                                bloqueado && styles.chipTextBloqueado,
+                                            ]}>
+                                                {v.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
                             </View>
 
                             <View style={styles.switchRow}>
@@ -545,8 +573,12 @@ const styles = StyleSheet.create({
         backgroundColor: '#fff',
     },
     chipActivo: { borderColor: '#1FA9A6', backgroundColor: '#e6f7f7' },
+    chipStrictActivo: { borderColor: '#993C1D', backgroundColor: '#FAECE7' },
+    chipBloqueado: { borderColor: '#e0e0e0', backgroundColor: '#f5f5f5', opacity: 0.5 },
     chipText: { fontSize: 13, color: '#666' },
     chipTextActivo: { color: '#1FA9A6', fontWeight: '700' },
+    chipTextStrict: { color: '#993C1D', fontWeight: '700' },
+    chipTextBloqueado: { color: '#bbb' },
     chipInline: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -560,6 +592,26 @@ const styles = StyleSheet.create({
     chipInlineActivo: { borderColor: '#1FA9A6', backgroundColor: '#e6f7f7' },
     chipInlineText: { fontSize: 12, color: '#666' },
     chipInlineTextActivo: { color: '#1FA9A6', fontWeight: '700' },
+
+    // Banner modo strict
+    strictBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#FAECE7',
+        borderWidth: 1,
+        borderColor: '#F0997B',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        marginBottom: 10,
+    },
+    strictBannerText: {
+        fontSize: 12,
+        color: '#712B13',
+        flex: 1,
+    },
+
     pomoBox: {
         backgroundColor: '#F0FAFA',
         borderRadius: 12,

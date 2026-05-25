@@ -35,7 +35,7 @@ export interface Actividad {
     verificationMethod: 'none' | 'photo' | 'questions' | 'both';
     routineMode: 'normal' | 'flexible' | 'strict';
     photoUrl: string | null;
-    timerType: 'simple' | 'pomodoro' | 'none'; // ← agregar
+    timerType: 'simple' | 'pomodoro' | 'none';
     xpEarned: number;
     blockedAppsEnabled: boolean;
     pomodoroConfig: PomodoroConfig | null;

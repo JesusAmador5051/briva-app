@@ -1,23 +1,15 @@
-import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    ScrollView,
-    ActivityIndicator,
-    RefreshControl,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+
 import { useActividades } from './useActividades';
 import { Actividad } from '../../types/actividades.types';
 import ActividadModal from './ActividadModal';
-import { useEffect } from 'react';
 import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
 import { getAtrasadas } from '../../api/actividades';
-import { navigationRef } from '../../navigation/AppNavigator';
 
 const DIAS_CORTO = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 const MESES = [
@@ -55,7 +47,6 @@ const duracionLabel = (minutos: number): string => {
     return m === 0 ? `${h}h` : `${h}h ${m}min`;
 };
 
-// ── Paleta por prioridad ──────────────────────────────────────────────────────
 const PRIORITY_CARD: Record<string, {
     bg: string;
     border: string;
@@ -94,20 +85,19 @@ const PRIORITY_CARD: Record<string, {
     },
 };
 
-// ── Badge de estado con colores de prioridad ──────────────────────────────────
 function StatusBadge({ status, priority }: { status: Actividad['status']; priority: string }) {
     const cfg = STATUS_CONFIG[status];
     const pal = PRIORITY_CARD[priority] ?? PRIORITY_CARD.low;
     return (
         <View style={[styles.badge, { backgroundColor: pal.badgeBg }]}>
             <Text style={[styles.badgeText, { color: pal.badgeText }]}>
-                {cfg?.label || 'No completada'} 
+                {cfg?.label || 'No completada'}
             </Text>
         </View>
     );
 }
 
-// ── Card de actividad ─────────────────────────────────────────────────────────
+
 function ActividadCard({
     actividad,
     onPress,
@@ -189,10 +179,10 @@ function ActividadCard({
                     </View>
 
                     {(actividad.status === 'pending' || actividad.status === 'in_progress' || actividad.status === 'overdue') && (
-                        <TouchableOpacity 
-                            style={[styles.btnCompletar, { backgroundColor: pal.border }]} 
+                        <TouchableOpacity
+                            style={[styles.btnCompletar, { backgroundColor: pal.border }]}
                             onPress={onCompletar}
-                        > 
+                        >
                             <Text style={styles.btnCompletarText}>
                                 {actividad.status === 'pending' ? 'Iniciar / Completar' : 'Completar'}
                             </Text>
@@ -204,19 +194,23 @@ function ActividadCard({
     );
 }
 
-// ── Pantalla principal ────────────────────────────────────────────────────────
 export default function HomeScreen({ navigation, route }: any) {
 
-    const [modalActividad, setModalActividad] = useState<Actividad | null>(null);
     const insets = useSafeAreaInsets();
+
+
+    const [modalActividad, setModalActividad] = useState<Actividad | null>(null);
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
     const hoy = useMemo(() => new Date(), []);
     const semana = useMemo(() => getSemana(hoy), []);
-    const { actividades, loading, error, refetch, eliminarActividad, actualizarActividad } = useActividades(selectedDate);
+
 
     const fechaLarga = `${capitalize(DIAS_LARGO[selectedDate.getDay()])} ${selectedDate.getDate()} de ${MESES[selectedDate.getMonth()]}`;
+
+    const { actividades, loading, error, refetch, eliminarActividad, actualizarActividad } = useActividades(selectedDate);
+
 
     const handleToggleCard = (id: string) => {
         setExpandedId((prev) => (prev === id ? null : id));
@@ -232,7 +226,6 @@ export default function HomeScreen({ navigation, route }: any) {
         }
     }, [route?.params?.actividadActualizada]);
 
-    // ── HU-08: Badge de actividades atrasadas ─────────────────────────────────
     const [totalAtrasadas, setTotalAtrasadas] = useState(0);
 
     useEffect(() => {
@@ -253,7 +246,7 @@ export default function HomeScreen({ navigation, route }: any) {
             refetch();
         });
         return unsubscribe;
-    }, [navigation, refetch]);
+    }, [navigation, refetch]); 
 
     const irAAtrasadas = () => {
         // Navegar al tab de Atrasadas (ya no es un stack screen del Home)
@@ -393,7 +386,7 @@ export default function HomeScreen({ navigation, route }: any) {
                                 onLongPress={() => setModalActividad(act)}
                                 onCompletar={() => {
                                     if (
-                                        act.status === 'in_progress' && 
+                                        act.status === 'in_progress' &&
                                         (act.verificationMethod === 'photo' || act.verificationMethod === 'questions' || act.verificationMethod === 'both')
                                     ) {
                                         navigation.navigate('VerificationSummary', { actividad: act });

@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+
+
 import { Alert } from 'react-native';
 import { iniciarTimer, pausarTimer, reanudarTimer, finalizarTimer, getEstadoTimer } from '../../api/timer';
 import { TimerSession } from '../../types/timer.types';
@@ -6,7 +8,7 @@ import { Actividad } from '../../types/actividades.types';
 
 export function useTimer(actividad: Actividad) {
     const [sesion, setSesion] = useState<TimerSession | null>(null);
-    const [segundos, setSegundos] = useState(0);       
+    const [segundos, setSegundos] = useState(0);
     const [loading, setLoading] = useState(false);
     const intervaloRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -25,18 +27,20 @@ export function useTimer(actividad: Actividad) {
                     setSegundos(estado.accumulatedSeconds);
                 }
             } catch {
-                
+
             }
         };
+
         cargarEstado();
         return () => detenerIntervalo();
     }, [actividad.id]);
 
+
     const arrancarIntervalo = useCallback(() => {
-        if (intervaloRef.current) return; 
+        if (intervaloRef.current) return;
         intervaloRef.current = setInterval(() => {
             setSegundos((prev) => prev + 1);
-        }, 1000);
+        }, 1000);//cada 1000ms
     }, []);
 
     const detenerIntervalo = useCallback(() => {
@@ -66,11 +70,13 @@ export function useTimer(actividad: Actividad) {
         setLoading(true);
         detenerIntervalo();
         try {
-            const pausada = await pausarTimer(sesion.id, {
-                currentPhase: sesion.currentPhase ?? undefined,
-                currentCycle: sesion.currentCycle,
-                completedCycles: sesion.completedCycles,
-            });
+            const pausada = await pausarTimer(sesion.id,
+                {
+                    currentPhase: sesion.currentPhase ?? undefined,
+                    currentCycle: sesion.currentCycle,
+                    completedCycles: sesion.completedCycles,
+                }
+            );
             setSesion(pausada);
             setSegundos(pausada.accumulatedSeconds);
         } catch (err: any) {
@@ -123,9 +129,9 @@ export function useTimer(actividad: Actividad) {
         if (!sesion?.pomodoroConfig || !sesion.currentPhase) return segundos;
         const config = sesion.pomodoroConfig;
         const minutosFase =
-            sesion.currentPhase === 'work'        ? config.workMinutes :
-            sesion.currentPhase === 'short_break' ? config.shortBreakMinutes :
-            config.longBreakMinutes;
+            sesion.currentPhase === 'work' ? config.workMinutes :
+                sesion.currentPhase === 'short_break' ? config.shortBreakMinutes :
+                    config.longBreakMinutes;
         const totalFase = minutosFase * 60;
         const transcurridos = sesion.phaseStartedAt
             ? Math.floor((Date.now() - new Date(sesion.phaseStartedAt).getTime()) / 1000)
@@ -138,7 +144,7 @@ export function useTimer(actividad: Actividad) {
         segundos,
         loading,
         corriendo: sesion?.status === 'running',
-        pausado:   sesion?.status === 'paused',
+        pausado: sesion?.status === 'paused',
         finalizado: sesion?.status === 'finished',
         sinIniciar: !sesion,
         formatearTiempo,

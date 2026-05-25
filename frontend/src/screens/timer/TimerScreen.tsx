@@ -1,6 +1,7 @@
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { useTimer } from './useTimer';
 import { Actividad } from '../../types/actividades.types';
 
@@ -17,7 +18,9 @@ const FASE_COLOR: Record<string, string> = {
 };
 
 export default function TimerScreen({ navigation, route }: any) {
+
     const actividad: Actividad = route.params.actividad;
+    
     const insets = useSafeAreaInsets();
     const {
         sesion, segundos, loading,

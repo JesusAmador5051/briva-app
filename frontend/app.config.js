@@ -2,8 +2,8 @@ export default {
   expo: {
     name: "BRIVA",
     slug: "BRIVA",
-    scheme: "briva",  // ← agregar esta línea
-    owner: "briva-team",
+    scheme: "briva", 
+    owner: "briva-teams",
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/icono.png",

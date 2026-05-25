@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NativeModules, AppState } from 'react-native';
+
 import { useConfigStore } from '../store/configStore';
 
 const AppBlocker = NativeModules.AppBlocker;
