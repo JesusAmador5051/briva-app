@@ -1,13 +1,24 @@
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Switch, TextInput, Alert, Modal, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Switch, TextInput, Alert, Modal, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { useConfigStore } from '../../store/configStore';
 import { logoutApi } from '../../api/auth';
 import { updateConfig, updateRoutineMode } from '../../api/config';
 import { RoutineMode, UpdateConfigDto } from '../../types/config.types';
 import { useAppBlocker } from '../../hooks/useAppBlocker';
+import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session/providers/google';
+import {
+    getGoogleCalendarStatus,
+    connectGoogleCalendar,
+    disconnectGoogleCalendar,
+    GoogleCalendarStatus,
+} from '../../api/googleCalendar';
+
+
+WebBrowser.maybeCompleteAuthSession();
 
 const MODOS_RUTINA: { value: RoutineMode; label: string; descripcion: string }[] = [
     { value: 'flexible', label: 'Flexible', descripcion: 'Sin restricciones estrictas de tiempo' },
@@ -15,7 +26,7 @@ const MODOS_RUTINA: { value: RoutineMode; label: string; descripcion: string }[]
     { value: 'strict', label: 'Estricto', descripcion: 'Cumplimiento estricto de horarios' },
 ];
 
-export default function ProfileScreen({navigation}:any) {
+export default function ProfileScreen({ navigation }: any) {
     const insets = useSafeAreaInsets();
     const clearTokens = useAuthStore((state) => state.clearTokens);
     const config = useConfigStore((state) => state.config);
@@ -34,6 +45,66 @@ export default function ProfileScreen({navigation}:any) {
     const [pomCycles, setPomCycles] = useState(String(config?.pomodoroDefaults?.cycles ?? ''));
     const [pomEditado, setPomEditado] = useState(false);
     const [modalLogout, setModalLogout] = useState(false);
+
+    // ── Google Calendar ──────────────────────────────────────────────────────
+    const [gcStatus, setGcStatus] = useState<GoogleCalendarStatus | null>(null);
+    const [gcLoading, setGcLoading] = useState(false);
+
+    const [request, response, promptAsync] = AuthSession.useAuthRequest({
+        clientId: process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID!,
+        scopes: ['https://www.googleapis.com/auth/calendar'],
+        redirectUri: 'https://auth.expo.io/@briva-team/BRIVA',
+        extraParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+        },
+    });
+
+
+    useEffect(() => {
+        loadGcStatus();
+    }, []);
+
+    useEffect(() => {
+        if (response?.type === 'success') {
+            const code = response.params.code;
+            void connectCalendar(code);
+        }
+    }, [response]);
+
+    const loadGcStatus = async () => {
+        try {
+            const data = await getGoogleCalendarStatus();
+            setGcStatus(data);
+        } catch {
+            // Si falla no bloqueamos la pantalla
+        }
+    };
+
+    const connectCalendar = async (code: string) => {
+        setGcLoading(true);
+        try {
+            await connectGoogleCalendar(code);
+            await loadGcStatus();
+        } catch {
+            Alert.alert('Error', 'No se pudo conectar con Google Calendar');
+        } finally {
+            setGcLoading(false);
+        }
+    };
+
+    const disconnectCalendar = async () => {
+        setGcLoading(true);
+        try {
+            await disconnectGoogleCalendar();
+            await loadGcStatus();
+        } catch {
+            Alert.alert('Error', 'No se pudo desconectar Google Calendar');
+        } finally {
+            setGcLoading(false);
+        }
+    };
+    // ──────────────── CALENDARIOO────────────────────────────────────────────────────────
 
     const handleLogout = async () => {
         await logoutApi();
@@ -93,8 +164,6 @@ export default function ProfileScreen({navigation}:any) {
                 </View>
 
                 <View style={styles.content}>
-
-                    {/* ── Banner de permisos ── */}
                     {!allPermissionsGranted && (
                         <>
                             <View style={styles.permisoBanner}>
@@ -185,6 +254,65 @@ export default function ProfileScreen({navigation}:any) {
                         </TouchableOpacity>
                     </View>
 
+                    {/* ── Google Calendar ── */}
+                    <Text style={styles.seccionTitulo}>Google Calendar</Text>
+                    <View style={styles.card}>
+                        {gcLoading ? (
+                            <View style={styles.gcLoadingRow}>
+                                <ActivityIndicator color="#1FA9A6" />
+                                <Text style={styles.gcLoadingText}>
+                                    {gcStatus?.connected ? 'Desconectando...' : 'Conectando...'}
+                                </Text>
+                            </View>
+                        ) : gcStatus?.connected ? (
+                            <>
+                                <View style={[styles.gcInfoRow, styles.itemBorder]}>
+                                    <Ionicons name="calendar" size={20} color="#1FA9A6" />
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.gcConectadoText}>Google Calendar vinculado</Text>
+                                        <Text style={styles.gcSyncText}>
+                                            Última sincronización: {gcStatus.lastSyncAt
+                                                ? new Date(gcStatus.lastSyncAt).toLocaleDateString('es-MX', {
+                                                    day: '2-digit',
+                                                    month: 'short',
+                                                    hour: '2-digit',
+                                                    minute: '2-digit',
+                                                })
+                                                : 'Nunca'}
+                                        </Text>
+                                    </View>
+                                    <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
+                                </View>
+
+                                {gcStatus.lastError && (
+                                    <View style={styles.gcErrorRow}>
+                                        <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
+                                        <Text style={styles.gcErrorText} numberOfLines={2}>
+                                            {gcStatus.lastError}
+                                        </Text>
+                                    </View>
+                                )}
+
+                                <TouchableOpacity
+                                    style={styles.gcDesconectarBtn}
+                                    onPress={disconnectCalendar}
+                                >
+                                    <Ionicons name="unlink-outline" size={16} color="#DC2626" />
+                                    <Text style={styles.gcDesconectarText}>Desvincular</Text>
+                                </TouchableOpacity>
+                            </>
+                        ) : (
+                            <TouchableOpacity
+                                style={styles.gcConectarBtn}
+                                onPress={() => promptAsync({ showInRecents: true })}
+                                disabled={!request}
+                            >
+                                <Ionicons name="calendar-outline" size={20} color="#fff" />
+                                <Text style={styles.gcConectarText}>Vincular Google Calendar</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+
                     <Text style={styles.seccionTitulo}>Pomodoro por defecto</Text>
                     <View style={styles.card}>
                         <View style={styles.pomGrid}>
@@ -216,7 +344,6 @@ export default function ProfileScreen({navigation}:any) {
                 </View>
             </ScrollView>
 
-            {/* ── Modal de cierre de sesión ── */}
             <Modal
                 visible={modalLogout}
                 transparent
@@ -260,7 +387,6 @@ function PomodoroInput({ label, value, onChange }: { label: string; value: strin
         </View>
     );
 }
-
 
 const styles = StyleSheet.create({
     header: {
@@ -411,6 +537,74 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '600',
         color: '#333',
+    },
+
+    // ── Google Calendar ──
+    gcLoadingRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 16,
+    },
+    gcLoadingText: {
+        fontSize: 14,
+        color: '#888',
+    },
+    gcInfoRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 16,
+        gap: 12,
+    },
+    gcConectadoText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#333',
+        marginBottom: 2,
+    },
+    gcSyncText: {
+        fontSize: 12,
+        color: '#999',
+    },
+    gcErrorRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 8,
+        backgroundColor: '#FEF2F2',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+    },
+    gcErrorText: {
+        flex: 1,
+        fontSize: 12,
+        color: '#DC2626',
+    },
+    gcDesconectarBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        padding: 14,
+        paddingHorizontal: 16,
+    },
+    gcDesconectarText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#DC2626',
+    },
+    gcConectarBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        backgroundColor: '#1FA9A6',
+        margin: 12,
+        borderRadius: 10,
+        paddingVertical: 14,
+    },
+    gcConectarText: {
+        color: '#fff',
+        fontWeight: '700',
+        fontSize: 15,
     },
 
     // ── Modal logout ──

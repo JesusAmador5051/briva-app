@@ -28,7 +28,6 @@ export const useAtrasadas = () => {
         }
     }, []);
 
-    // Devuelve la fecha sugerida en UTC ISO string
     const obtenerSugerencia = useCallback(async (id: string): Promise<string | null> => {
         try {
             const res = await getSiguienteEspacio(id);
@@ -52,7 +51,6 @@ export const useAtrasadas = () => {
     const posponer = useCallback(async (id: string): Promise<boolean> => {
         try {
             const actualizada = await posponerActividad(id);
-            // Actualizar la tarjeta en lugar de eliminarla
             setActividades(prev =>
                 prev.map(a => a.id === id ? actualizada : a)
             );

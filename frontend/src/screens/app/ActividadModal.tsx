@@ -156,8 +156,6 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
                     </ScrollView>
                 </View>
             </Modal>
-
-            {/* ── Modal de confirmación de eliminación ── */}
             <Modal
                 visible={modalEliminar}
                 transparent
@@ -174,7 +172,6 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
 
                     <Text style={styles.deleteTitulo}>Eliminar actividad</Text>
 
-                    {/* Caja de advertencia */}
                     <View style={styles.deleteWarningBox}>
                         <Ionicons name="warning-outline" size={20} color="#F59E0B" />
                         <Text style={styles.deleteWarningText}>
@@ -350,7 +347,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
 
-    // ── Modal eliminar ──
     deleteOverlay: {
         position: 'absolute',
         top: 0, left: 0, right: 0, bottom: 0,
@@ -386,8 +382,8 @@ const styles = StyleSheet.create({
         gap: 8,
         marginBottom: 16,
         width: '100%',
-        borderWidth: 1.5,        // ← nuevo
-        borderColor: '#FECACA',  // ← nuevo, rojo suave
+        borderWidth: 1.5,       
+        borderColor: '#FECACA',  
     },
     deleteWarningText: {
         flex: 1,

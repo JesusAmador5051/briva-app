@@ -162,7 +162,7 @@ class AppBlockerService : AccessibilityService() {
                 text = "Esta aplicación está protegida,\npara más información ingresa a\nla app a ver la actividad en este horario"
             }
             textSize = 14f
-            setTextColor(Color.parseColor("#666666"))
+            setTextColor(Color.parseColor("#1FA9A6"))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 48)
             setLineSpacing(0f, 1.5f)

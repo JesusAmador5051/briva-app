@@ -1,22 +1,20 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Alert } from 'react-native';
 import { iniciarTimer, pausarTimer, reanudarTimer, finalizarTimer, getEstadoTimer } from '../../api/timer';
-import { TimerSession, PomodoroPhase } from '../../types/timer.types';
+import { TimerSession } from '../../types/timer.types';
 import { Actividad } from '../../types/actividades.types';
 
 export function useTimer(actividad: Actividad) {
     const [sesion, setSesion] = useState<TimerSession | null>(null);
-    const [segundos, setSegundos] = useState(0);       // contador local en pantalla
+    const [segundos, setSegundos] = useState(0);       
     const [loading, setLoading] = useState(false);
     const intervaloRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-    // ── Carga sesión existente si ya hay una ──
     useEffect(() => {
         const cargarEstado = async () => {
             try {
                 const estado = await getEstadoTimer(actividad.id);
                 setSesion(estado);
-                // Si estaba corriendo, arranca el contador desde los segundos acumulados
                 if (estado.status === 'running') {
                     const segundosDesdeInicio = Math.floor(
                         (Date.now() - new Date(estado.startedAt).getTime()) / 1000
@@ -27,7 +25,7 @@ export function useTimer(actividad: Actividad) {
                     setSegundos(estado.accumulatedSeconds);
                 }
             } catch {
-                // No hay sesión activa, es la primera vez
+                
             }
         };
         cargarEstado();
@@ -35,7 +33,7 @@ export function useTimer(actividad: Actividad) {
     }, [actividad.id]);
 
     const arrancarIntervalo = useCallback(() => {
-        if (intervaloRef.current) return; // ya está corriendo
+        if (intervaloRef.current) return; 
         intervaloRef.current = setInterval(() => {
             setSegundos((prev) => prev + 1);
         }, 1000);
@@ -48,7 +46,6 @@ export function useTimer(actividad: Actividad) {
         }
     }, []);
 
-    // ── Iniciar ──
     const iniciar = useCallback(async () => {
         setLoading(true);
         try {
@@ -64,7 +61,6 @@ export function useTimer(actividad: Actividad) {
         }
     }, [actividad.id]);
 
-    // ── Pausar ──
     const pausar = useCallback(async () => {
         if (!sesion) return;
         setLoading(true);
@@ -85,7 +81,6 @@ export function useTimer(actividad: Actividad) {
         }
     }, [sesion]);
 
-    // ── Reanudar ──
     const reanudar = useCallback(async () => {
         if (!sesion) return;
         setLoading(true);
@@ -100,7 +95,6 @@ export function useTimer(actividad: Actividad) {
         }
     }, [sesion]);
 
-    // ── Finalizar ──
     const finalizar = useCallback(async (): Promise<boolean> => {
         if (!sesion) return false;
         setLoading(true);
@@ -117,7 +111,6 @@ export function useTimer(actividad: Actividad) {
         }
     }, [sesion]);
 
-    // ── Helpers de formato ──
     const formatearTiempo = (seg: number): string => {
         const h = Math.floor(seg / 3600);
         const m = Math.floor((seg % 3600) / 60);
@@ -126,7 +119,6 @@ export function useTimer(actividad: Actividad) {
         return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     };
 
-    // Para pomodoro: segundos restantes en la fase actual
     const segundosFase = (): number => {
         if (!sesion?.pomodoroConfig || !sesion.currentPhase) return segundos;
         const config = sesion.pomodoroConfig;

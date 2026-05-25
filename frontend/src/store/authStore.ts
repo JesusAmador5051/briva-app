@@ -21,7 +21,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false,
   isLoadingSession: true,
 
-  // Siempre guarda en SecureStore — sesión persistente hasta que el refresh expire
   setTokens: async (tokens) => {
     await SecureStore.setItemAsync("accessToken", tokens.accessToken);
     await SecureStore.setItemAsync("refreshToken", tokens.refreshToken);
@@ -48,7 +47,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         await removePushToken(pushToken, currentAccessToken);
       }
     } catch {
-      // Si falla no bloqueamos el logout
     }
 
     await SecureStore.deleteItemAsync("accessToken");

@@ -17,10 +17,8 @@ import {
     HistorialEntry,
 } from '../../api/gamificacion';
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 const DIAS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'HOY'];
 
-// Nivel basado en XP
 const getNivel = (xp: number) => {
     const niveles = [
         { nivel: 1, min: 0,    max: 500  },
@@ -52,10 +50,8 @@ const formatFecha = (iso: string) => {
     return `${d.getDate()}/${d.getMonth() + 1} · ${hora}`;
 };
 
-// ── Tab selector ──────────────────────────────────────────────────────────────
 type TabType = 'historial' | 'semana';
 
-// ── Componente principal ──────────────────────────────────────────────────────
 export default function ProgresoScreen() {
     const insets = useSafeAreaInsets();
 
@@ -104,7 +100,6 @@ export default function ProgresoScreen() {
         ? (summary.xp - nivel.min) / (nivel.max - nivel.min)
         : 0;
 
-    // Simular racha semanal basada en currentStreak
     const rachasSemana = DIAS.map((_, i) => {
         if (!summary) return false;
         const diasDesdeHoy = DIAS.length - 1 - i;
@@ -113,7 +108,6 @@ export default function ProgresoScreen() {
 
     return (
         <View style={[s.container, { paddingTop: insets.top }]}>
-            {/* ── Header ── */}
             <View style={s.header}>
                 <Text style={s.headerTitle}>
                     Panel <Text style={{ color: '#1FA9A6' }}>XP</Text>
@@ -143,7 +137,6 @@ export default function ProgresoScreen() {
                         />
                     }
                 >
-                    {/* ── Cards XP y Racha ── */}
                     <View style={s.statsRow}>
                         <View style={[s.statCard, s.statCardTeal]}>
                             <Text style={s.statCardLabel}>Total XP</Text>
@@ -157,7 +150,6 @@ export default function ProgresoScreen() {
                         </View>
                     </View>
 
-                    {/* ── Barra de nivel ── */}
                     {nivel && (
                         <View style={s.nivelCard}>
                             <View style={s.nivelBarBg}>
@@ -169,7 +161,6 @@ export default function ProgresoScreen() {
                         </View>
                     )}
 
-                    {/* ── Racha de esta semana ── */}
                     <Text style={s.seccionTitulo}>Racha de esta semana</Text>
                     <View style={s.rachaRow}>
                         {DIAS.map((dia, i) => {
@@ -197,7 +188,6 @@ export default function ProgresoScreen() {
                         })}
                     </View>
 
-                    {/* ── Tabs ── */}
                     <View style={s.tabsRow}>
                         <TouchableOpacity
                             style={[s.tabBtn, tab === 'historial' && s.tabBtnActivo]}
@@ -217,7 +207,6 @@ export default function ProgresoScreen() {
                         </TouchableOpacity>
                     </View>
 
-                    {/* ── Contenido del tab ── */}
                     {tab === 'historial' ? (
                         <>
                             {historial.length === 0 ? (
@@ -244,7 +233,6 @@ export default function ProgresoScreen() {
                             )}
                         </>
                     ) : (
-                        // Tab "Esta semana" — actividades de los últimos 7 días
                         <>
                             {historial
                                 .filter(item => {
@@ -273,7 +261,6 @@ export default function ProgresoScreen() {
     );
 }
 
-// ── Tarjeta de historial ──────────────────────────────────────────────────────
 function HistorialCard({ item }: { item: HistorialEntry }) {
     const tags: string[] = [];
     if (item.xpBreakdown) {
@@ -304,7 +291,6 @@ function HistorialCard({ item }: { item: HistorialEntry }) {
     );
 }
 
-// ── Estilos ───────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F0FAFA' },
     header: {
@@ -326,7 +312,6 @@ const s = StyleSheet.create({
     emptyTitle: { fontSize: 17, fontWeight: '700', color: '#0D1B3E' },
     emptySub: { fontSize: 13, color: '#aaa', textAlign: 'center' },
 
-    // Stats
     statsRow: { flexDirection: 'row', gap: 12, marginTop: 16, marginBottom: 12 },
     statCard: {
         flex: 1, borderRadius: 16, padding: 16,
@@ -337,7 +322,7 @@ const s = StyleSheet.create({
     statCardLabel: { fontSize: 12, fontWeight: '700', color: '#1FA9A6', marginBottom: 4 },
     statCardValor: { fontSize: 22, fontWeight: '900', color: '#1FA9A6' },
 
-    // Nivel
+
     nivelCard: {
         backgroundColor: '#fff', borderRadius: 14, padding: 14,
         marginBottom: 16, gap: 8,
@@ -351,7 +336,6 @@ const s = StyleSheet.create({
     },
     nivelLabel: { fontSize: 12, color: '#888', textAlign: 'center', fontWeight: '600' },
 
-    // Racha semanal
     seccionTitulo: {
         fontSize: 14, fontWeight: '700', color: '#0D1B3E',
         marginBottom: 12,
@@ -377,7 +361,6 @@ const s = StyleSheet.create({
     },
     rachaDia: { fontSize: 10, color: '#888', fontWeight: '600' },
 
-    // Tabs
     tabsRow: {
         flexDirection: 'row',
         backgroundColor: '#fff',
@@ -393,7 +376,6 @@ const s = StyleSheet.create({
     tabText: { fontSize: 13, fontWeight: '700', color: '#888' },
     tabTextActivo: { color: '#fff' },
 
-    // Historial card
     histCard: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: '#fff', borderRadius: 14,
@@ -412,7 +394,6 @@ const s = StyleSheet.create({
     tagText: { fontSize: 11, color: '#1FA9A6', fontWeight: '600' },
     xpValor: { fontSize: 18, fontWeight: '900', color: '#1FA9A6' },
 
-    // Ver más
     verMasBtn: { alignItems: 'center', paddingVertical: 14 },
     verMasText: { color: '#1FA9A6', fontWeight: '700', fontSize: 13 },
 });

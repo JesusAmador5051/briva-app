@@ -4,21 +4,21 @@ import { getConfig, getBlockedApps } from '../api/config';
 
 interface ConfigState {
     config: UserConfig | null;
-    blockedApps: BlockedApp[];           // ← nuevo
+    blockedApps: BlockedApp[];           
     loadConfig: () => Promise<void>;
     setConfig: (config: UserConfig) => void;
-    setBlockedApps: (apps: BlockedApp[]) => void; // ← nuevo
+    setBlockedApps: (apps: BlockedApp[]) => void; 
 }
 
 export const useConfigStore = create<ConfigState>((set) => ({
     config: null,
-    blockedApps: [],                     // ← nuevo
+    blockedApps: [],                    
 
     loadConfig: async () => {
         try {
             const [config, blockedApps] = await Promise.all([
                 getConfig(),
-                getBlockedApps(),        // carga ambas juntas
+                getBlockedApps(),       
             ]);
             set({ config, blockedApps });
         } catch {
@@ -27,5 +27,5 @@ export const useConfigStore = create<ConfigState>((set) => ({
     },
 
     setConfig: (config) => set({ config }),
-    setBlockedApps: (apps) => set({ blockedApps: apps }), // ← nuevo
+    setBlockedApps: (apps) => set({ blockedApps: apps }),
 }));

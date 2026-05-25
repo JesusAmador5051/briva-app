@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAtrasadas } from '../../screens/actividad/useAtrasadas';
 import { Actividad } from '../../types/actividades.types';
+import { CATEGORIA_LABEL, VERIFICACION_LABEL } from './constants/actividades.cons';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const MESES = [
@@ -28,11 +29,29 @@ const formatFecha = (iso: string) => {
     return `${d.getDate()} ${MESES[d.getMonth()]} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-const PRIORITY_LABEL: Record<string, string> = {
-    high: 'Alta', medium: 'Media', low: 'Baja',
+const duracionLabel = (minutos: number) => {
+    if (minutos < 60) return `${minutos}min`;
+    const h = Math.floor(minutos / 60);
+    const m = minutos % 60;
+    return m === 0 ? `${h}h` : `${h}h ${m}min`;
 };
-const PRIORITY_COLOR: Record<string, string> = {
-    high: '#EF4444', medium: '#F59E0B', low: '#22C55E',
+
+const PRIORITY_CARD: Record<string, {
+    bg: string; border: string; title: string;
+    meta: string; dot: string; badgeBg: string; badgeText: string;
+}> = {
+    high: {
+        bg: '#FFF5F5', border: '#EF4444', title: '#B91C1C',
+        meta: '#DC2626', dot: '#EF4444', badgeBg: '#FEE2E2', badgeText: '#B91C1C',
+    },
+    medium: {
+        bg: '#FFFBEB', border: '#F59E0B', title: '#B45309',
+        meta: '#D97706', dot: '#F59E0B', badgeBg: '#FEF3C7', badgeText: '#92400E',
+    },
+    low: {
+        bg: '#F0FDF4', border: '#22C55E', title: '#15803D',
+        meta: '#16A34A', dot: '#22C55E', badgeBg: '#DCFCE7', badgeText: '#15803D',
+    },
 };
 
 // ─── Modal reprogramar ────────────────────────────────────────────────────────
@@ -50,7 +69,8 @@ function ReprogramarModal({ actividad, visible, onClose, onConfirm, obtenerSuger
     const [modoManual, setModoManual] = useState(false);
     const [cargandoSugerencia, setCargandoSugerencia] = useState(false);
     const [guardando, setGuardando] = useState(false);
-    const [showPicker, setShowPicker] = useState(false);
+    const [mostrarFecha, setMostrarFecha] = useState(false);
+    const [mostrarHora, setMostrarHora] = useState(false);
 
     useEffect(() => {
         if (!visible) return;
@@ -63,6 +83,22 @@ function ReprogramarModal({ actividad, visible, onClose, onConfirm, obtenerSuger
         });
     }, [visible, actividad.id]);
 
+    const handleCambioFecha = (_event: any, selectedDate?: Date) => {
+        setMostrarFecha(false);
+        if (!selectedDate) return;
+        const nueva = new Date(selectedDate);
+        nueva.setHours(manual.getHours(), manual.getMinutes(), 0, 0);
+        setManual(nueva);
+    };
+
+    const handleCambioHora = (_event: any, selectedDate?: Date) => {
+        setMostrarHora(false);
+        if (!selectedDate) return;
+        const nueva = new Date(manual);
+        nueva.setHours(selectedDate.getHours(), selectedDate.getMinutes(), 0, 0);
+        setManual(nueva);
+    };
+
     const handleConfirm = async () => {
         const fecha = modoManual ? manual : sugerida;
         if (!fecha) return;
@@ -73,164 +109,194 @@ function ReprogramarModal({ actividad, visible, onClose, onConfirm, obtenerSuger
     };
 
     return (
-        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-            <View style={mStyles.overlay}>
-                <View style={mStyles.sheet}>
-                    <View style={mStyles.handle} />
-                    <Text style={mStyles.titulo}>Reprogramar actividad</Text>
-                    <Text style={mStyles.subtitulo} numberOfLines={1}>{actividad.title}</Text>
+        <>
+            {/* Pickers FUERA del Modal para evitar el crash de Android */}
+            {mostrarFecha && (
+                <DateTimePicker
+                    value={manual}
+                    mode="date"
+                    display="default"
+                    minimumDate={new Date()}
+                    onChange={handleCambioFecha}
+                />
+            )}
+            {mostrarHora && (
+                <DateTimePicker
+                    value={manual}
+                    mode="time"
+                    display="default"
+                    is24Hour={false}
+                    onChange={handleCambioHora}
+                />
+            )}
 
-                    {cargandoSugerencia ? (
-                        <View style={mStyles.loadingRow}>
-                            <ActivityIndicator color="#1FA9A6" />
-                            <Text style={mStyles.loadingText}>Buscando hueco disponible…</Text>
+            <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+                <View style={mStyles.overlay}>
+                    <View style={mStyles.sheet}>
+                        <View style={mStyles.handle} />
+                        <Text style={mStyles.titulo}>Reprogramar actividad</Text>
+                        <Text style={mStyles.subtitulo} numberOfLines={1}>{actividad.title}</Text>
+
+                        {cargandoSugerencia ? (
+                            <View style={mStyles.loadingRow}>
+                                <ActivityIndicator color="#1FA9A6" />
+                                <Text style={mStyles.loadingText}>Buscando hueco disponible…</Text>
+                            </View>
+                        ) : (
+                            <>
+                                <TouchableOpacity
+                                    style={[mStyles.opcion, !modoManual && mStyles.opcionActiva]}
+                                    onPress={() => setModoManual(false)}
+                                    disabled={!sugerida}
+                                >
+                                    <Ionicons
+                                        name={!modoManual ? 'radio-button-on' : 'radio-button-off'}
+                                        size={20}
+                                        color={!modoManual ? '#1FA9A6' : '#aaa'}
+                                    />
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={mStyles.opcionLabel}>Usar sugerencia del sistema</Text>
+                                        <Text style={mStyles.opcionValor}>
+                                            {sugerida ? formatFecha(sugerida.toISOString()) : 'Sin sugerencia disponible'}
+                                        </Text>
+                                    </View>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[mStyles.opcion, modoManual && mStyles.opcionActiva]}
+                                    onPress={() => setModoManual(true)}
+                                >
+                                    <Ionicons
+                                        name={modoManual ? 'radio-button-on' : 'radio-button-off'}
+                                        size={20}
+                                        color={modoManual ? '#1FA9A6' : '#aaa'}
+                                    />
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={mStyles.opcionLabel}>Elegir fecha manualmente</Text>
+                                        <Text style={mStyles.opcionValor}>
+                                            {formatFecha(manual.toISOString())}
+                                        </Text>
+                                    </View>
+                                    {modoManual && (
+                                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                                            <TouchableOpacity onPress={() => setMostrarFecha(true)}>
+                                                <Ionicons name="calendar-outline" size={20} color="#1FA9A6" />
+                                            </TouchableOpacity>
+                                            <TouchableOpacity onPress={() => setMostrarHora(true)}>
+                                                <Ionicons name="time-outline" size={20} color="#1FA9A6" />
+                                            </TouchableOpacity>
+                                        </View>
+                                    )}
+                                </TouchableOpacity>
+                            </>
+                        )}
+
+                        <View style={mStyles.botonesRow}>
+                            <TouchableOpacity style={mStyles.btnCancelar} onPress={onClose} disabled={guardando}>
+                                <Text style={mStyles.btnCancelarText}>Cancelar</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[mStyles.btnConfirmar, (guardando || (!sugerida && !modoManual)) && { opacity: 0.5 }]}
+                                onPress={handleConfirm}
+                                disabled={guardando || (!sugerida && !modoManual)}
+                            >
+                                {guardando
+                                    ? <ActivityIndicator color="#fff" size="small" />
+                                    : <Text style={mStyles.btnConfirmarText}>Confirmar</Text>
+                                }
+                            </TouchableOpacity>
                         </View>
-                    ) : (
-                        <>
-                            {/* Opción 1: sugerencia */}
-                            <TouchableOpacity
-                                style={[mStyles.opcion, !modoManual && mStyles.opcionActiva]}
-                                onPress={() => setModoManual(false)}
-                                disabled={!sugerida}
-                            >
-                                <Ionicons
-                                    name={!modoManual ? 'radio-button-on' : 'radio-button-off'}
-                                    size={20}
-                                    color={!modoManual ? '#1FA9A6' : '#aaa'}
-                                />
-                                <View style={{ flex: 1 }}>
-                                    <Text style={mStyles.opcionLabel}>Usar sugerencia del sistema</Text>
-                                    <Text style={mStyles.opcionValor}>
-                                        {sugerida ? formatFecha(sugerida.toISOString()) : 'Sin sugerencia disponible'}
-                                    </Text>
-                                </View>
-                            </TouchableOpacity>
-
-                            {/* Opción 2: manual */}
-                            <TouchableOpacity
-                                style={[mStyles.opcion, modoManual && mStyles.opcionActiva]}
-                                onPress={() => { setModoManual(true); setShowPicker(true); }}
-                            >
-                                <Ionicons
-                                    name={modoManual ? 'radio-button-on' : 'radio-button-off'}
-                                    size={20}
-                                    color={modoManual ? '#1FA9A6' : '#aaa'}
-                                />
-                                <View style={{ flex: 1 }}>
-                                    <Text style={mStyles.opcionLabel}>Elegir fecha manualmente</Text>
-                                    <Text style={mStyles.opcionValor}>
-                                        {modoManual ? formatFecha(manual.toISOString()) : 'Toca para seleccionar'}
-                                    </Text>
-                                </View>
-                                {modoManual && (
-                                    <TouchableOpacity onPress={() => setShowPicker(true)}>
-                                        <Ionicons name="create-outline" size={18} color="#1FA9A6" />
-                                    </TouchableOpacity>
-                                )}
-                            </TouchableOpacity>
-
-                            {showPicker && (
-                                <DateTimePicker
-                                    value={manual}
-                                    mode="datetime"
-                                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                                    minimumDate={new Date()}
-                                    onChange={(_, date) => {
-                                        setShowPicker(Platform.OS === 'ios');
-                                        if (date) setManual(date);
-                                    }}
-                                />
-                            )}
-                        </>
-                    )}
-
-                    <View style={mStyles.botonesRow}>
-                        <TouchableOpacity style={mStyles.btnCancelar} onPress={onClose} disabled={guardando}>
-                            <Text style={mStyles.btnCancelarText}>Cancelar</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[mStyles.btnConfirmar, (guardando || (!sugerida && !modoManual)) && { opacity: 0.5 }]}
-                            onPress={handleConfirm}
-                            disabled={guardando || (!sugerida && !modoManual)}
-                        >
-                            {guardando
-                                ? <ActivityIndicator color="#fff" size="small" />
-                                : <Text style={mStyles.btnConfirmarText}>Confirmar</Text>
-                            }
-                        </TouchableOpacity>
                     </View>
                 </View>
-            </View>
-        </Modal>
+            </Modal>
+        </>
     );
 }
 
-// ─── Tarjeta de actividad atrasada ────────────────────────────────────────────
+// ─── Tarjeta estilo Home ──────────────────────────────────────────────────────
 interface TarjetaProps {
     actividad: Actividad;
     onReprogramar: () => void;
     onPosponer: () => void;
     onEliminar: () => void;
+    onEditar: () => void;
 }
 
-function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar }: TarjetaProps) {
+function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onEditar }: TarjetaProps) {
     const pospuesta = actividad.status === 'overdue_postponed';
-    const prioColor = PRIORITY_COLOR[actividad.priority] ?? '#aaa';
+    const pal = PRIORITY_CARD[actividad.priority] ?? PRIORITY_CARD.low;
 
     return (
-        <View style={[tarjStyles.card, pospuesta && tarjStyles.cardPospuesta]}>
-            {/* Franja izquierda por prioridad */}
-            <View style={[tarjStyles.franja, { backgroundColor: prioColor }]} />
-
-            <View style={{ flex: 1, paddingLeft: 12 }}>
-                {/* Estado badge */}
-                <View style={tarjStyles.badgeRow}>
-                    <View style={[tarjStyles.badge, pospuesta ? tarjStyles.badgePospuesta : tarjStyles.badgeOverdue]}>
-                        <Text style={[tarjStyles.badgeText, pospuesta ? tarjStyles.badgePospuestaText : tarjStyles.badgeOverdueText]}>
-                            {pospuesta ? 'Pospuesta' : 'Atrasada'}
-                        </Text>
-                    </View>
-                    <View style={[tarjStyles.badge, { backgroundColor: '#F3F4F6' }]}>
-                        <Text style={[tarjStyles.badgeText, { color: prioColor }]}>
-                            {PRIORITY_LABEL[actividad.priority]}
-                        </Text>
-                    </View>
-                </View>
-
-                {/* Título */}
-                <Text style={tarjStyles.titulo} numberOfLines={2}>{actividad.title}</Text>
-
-                {/* Fecha original */}
-                <View style={tarjStyles.fechaRow}>
-                    <Ionicons name="time-outline" size={13} color="#888" />
-                    <Text style={tarjStyles.fechaText}>
-                        Fue: {formatFecha(actividad.startDatetime)} · {actividad.estimatedDuration} min
+        <View style={[
+            tarjStyles.card,
+            { backgroundColor: pal.bg, borderColor: pal.border },
+            pospuesta && tarjStyles.cardPospuesta,
+        ]}>
+            {/* Top: título + badge estado */}
+            <View style={tarjStyles.cardTop}>
+                <Text style={[tarjStyles.titulo, { color: pal.title }]} numberOfLines={2}>
+                    {actividad.title}
+                </Text>
+                <View style={[tarjStyles.badge, { backgroundColor: pospuesta ? '#F3F4F6' : '#FEE2E2' }]}>
+                    <Text style={[tarjStyles.badgeText, { color: pospuesta ? '#6B7280' : '#DC2626' }]}>
+                        {pospuesta ? 'Pospuesta' : 'Atrasada'}
                     </Text>
                 </View>
+            </View>
 
-                {/* Acciones */}
-                <View style={tarjStyles.accionesRow}>
-                    <TouchableOpacity style={tarjStyles.btnPrimary} onPress={onReprogramar}>
-                        <Ionicons name="calendar-outline" size={14} color="#fff" />
-                        <Text style={tarjStyles.btnPrimaryText}>Reprogramar</Text>
+            {/* Meta row: duración · categoría */}
+            <View style={tarjStyles.metaRow}>
+                <Text style={[tarjStyles.metaText, { color: pal.meta }]}>
+                    {duracionLabel(actividad.estimatedDuration)}
+                </Text>
+                <View style={[tarjStyles.dot, { backgroundColor: pal.dot }]} />
+                <Text style={[tarjStyles.metaText, { color: pal.meta }]}>
+                    {CATEGORIA_LABEL[actividad.category] ?? actividad.category}
+                </Text>
+                <View style={[tarjStyles.dot, { backgroundColor: pal.dot }]} />
+                <Ionicons name="time-outline" size={12} color={pal.meta} />
+                <Text style={[tarjStyles.metaText, { color: pal.meta }]}>
+                    {formatFecha(actividad.startDatetime)}
+                </Text>
+            </View>
+
+            {/* Acciones */}
+            <View style={tarjStyles.accionesRow}>
+                <TouchableOpacity style={[tarjStyles.btnPrimary, { backgroundColor: pal.border }]} onPress={onReprogramar}>
+                    <Ionicons name="calendar-outline" size={13} color="#fff" />
+                    <Text style={tarjStyles.btnPrimaryText}>Reprogramar</Text>
+                </TouchableOpacity>
+
+                {/* Pospuesta: mostrar botón Editar en lugar de Posponer */}
+                {pospuesta ? (
+                    <TouchableOpacity style={tarjStyles.btnSecondary} onPress={onEditar}>
+                        <Ionicons name="create-outline" size={13} color="#555" />
+                        <Text style={tarjStyles.btnSecondaryText}>Editar</Text>
                     </TouchableOpacity>
-                    {!pospuesta && (
-                        <TouchableOpacity style={tarjStyles.btnSecondary} onPress={onPosponer}>
-                            <Ionicons name="pause-circle-outline" size={14} color="#555" />
-                            <Text style={tarjStyles.btnSecondaryText}>Posponer</Text>
-                        </TouchableOpacity>
-                    )}
-                    <TouchableOpacity style={tarjStyles.btnDanger} onPress={onEliminar}>
-                        <Ionicons name="trash-outline" size={14} color="#DC2626" />
+                ) : (
+                    <TouchableOpacity style={tarjStyles.btnSecondary} onPress={onPosponer}>
+                        <Ionicons name="pause-circle-outline" size={13} color="#555" />
+                        <Text style={tarjStyles.btnSecondaryText}>Posponer</Text>
                     </TouchableOpacity>
-                </View>
+                )}
+
+                <TouchableOpacity style={tarjStyles.btnDanger} onPress={onEliminar}>
+                    <Ionicons name="trash-outline" size={13} color="#DC2626" />
+                </TouchableOpacity>
             </View>
         </View>
     );
 }
 
-// ─── Pantalla principal ───────────────────────────────────────────────────────
-export default function ActividadesAtrasadasScreen({ navigation }: any) {
+// ─── Pantalla principal (usable como Tab o como Stack screen) ─────────────────
+interface Props {
+    navigation: any;
+    // Cuando viene del Tab, no tiene botón back
+    esTab?: boolean;
+}
+
+export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
+    const esTab = route?.params?.esTab ?? false;
     const insets = useSafeAreaInsets();
     const {
         actividades, total, loading, error,
@@ -242,6 +308,14 @@ export default function ActividadesAtrasadasScreen({ navigation }: any) {
     useEffect(() => {
         fetchAtrasadas();
     }, []);
+
+    // Refrescar al volver a este tab/screen
+    useEffect(() => {
+        const unsubscribe = navigation.addListener('focus', () => {
+            fetchAtrasadas();
+        });
+        return unsubscribe;
+    }, [navigation]);
 
     const handleReprogramar = useCallback(async (id: string, isoUtc: string) => {
         const ok = await reprogramar(id, isoUtc);
@@ -270,18 +344,26 @@ export default function ActividadesAtrasadasScreen({ navigation }: any) {
         );
     }, [eliminar]);
 
+    const handleEditar = useCallback((actividad: Actividad) => {
+        navigation.navigate('EditarActividad', { actividad });
+    }, [navigation]);
+
     return (
         <View style={[s.container, { paddingTop: insets.top }]}>
             {/* Header */}
             <View style={s.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
-                    <Ionicons name="chevron-back" size={24} color="#0D1B3E" />
-                </TouchableOpacity>
+                {!esTab && (
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
+                        <Ionicons name="chevron-back" size={24} color="#0D1B3E" />
+                    </TouchableOpacity>
+                )}
                 <View style={{ flex: 1 }}>
-                    <Text style={s.headerTitle}>Actividades atrasadas</Text>
+                    <Text style={s.headerTitle}>
+                        Atrasadas <Text style={{ color: '#1FA9A6' }}>/ Pospuestas</Text>
+                    </Text>
                     {!loading && (
                         <Text style={s.headerSub}>
-                            {total === 0 ? 'Todo al día 🎉' : `${total} pendiente${total !== 1 ? 's' : ''} de gestión`}
+                            {total === 0 ? 'Todo al día ' : `${total} pendiente${total !== 1 ? 's' : ''} de gestión`}
                         </Text>
                     )}
                 </View>
@@ -310,7 +392,7 @@ export default function ActividadesAtrasadasScreen({ navigation }: any) {
                 <FlatList
                     data={actividades}
                     keyExtractor={item => item.id}
-                    contentContainerStyle={{ padding: 16, gap: 12 }}
+                    contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 12 }}
                     refreshControl={
                         <RefreshControl
                             refreshing={loading}
@@ -324,6 +406,7 @@ export default function ActividadesAtrasadasScreen({ navigation }: any) {
                             onReprogramar={() => setModalActividad(item)}
                             onPosponer={() => handlePosponer(item.id)}
                             onEliminar={() => handleEliminar(item.id, item.title)}
+                            onEditar={() => handleEditar(item)}
                         />
                     )}
                 />
@@ -372,34 +455,47 @@ const s = StyleSheet.create({
 
 const tarjStyles = StyleSheet.create({
     card: {
-        flexDirection: 'row',
-        backgroundColor: '#fff',
         borderRadius: 14,
-        overflow: 'hidden',
-        shadowColor: '#000',
+        borderWidth: 1.5,
+        padding: 14,
+        marginBottom: 0,
+        shadowColor: '#0D4F5C',
         shadowOpacity: 0.06,
         shadowRadius: 8,
         elevation: 2,
-        borderWidth: 1,
-        borderColor: '#FEE2E2',
     },
-    cardPospuesta: { borderColor: '#E5E7EB', opacity: 0.85 },
-    franja: { width: 4 },
-    badgeRow: { flexDirection: 'row', gap: 6, marginBottom: 6, marginTop: 12, flexWrap: 'wrap' },
-    badge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-    badgeOverdue: { backgroundColor: '#FEE2E2' },
-    badgePospuesta: { backgroundColor: '#F3F4F6' },
+    cardPospuesta: { opacity: 0.82 },
+    cardTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 6,
+        gap: 8,
+    },
+    titulo: {
+        flex: 1,
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    badge: {
+        borderRadius: 10,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+    },
     badgeText: { fontSize: 11, fontWeight: '700' },
-    badgeOverdueText: { color: '#DC2626' },
-    badgePospuestaText: { color: '#6B7280' },
-    titulo: { fontSize: 15, fontWeight: '700', color: '#0D1B3E', marginBottom: 6 },
-    fechaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 12 },
-    fechaText: { fontSize: 12, color: '#888' },
-    accionesRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 12 },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 4,
+        marginBottom: 12,
+    },
+    metaText: { fontSize: 12 },
+    dot: { width: 4, height: 4, borderRadius: 2 },
+    accionesRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     btnPrimary: {
         flexDirection: 'row', alignItems: 'center', gap: 4,
-        backgroundColor: '#1FA9A6', borderRadius: 8,
-        paddingHorizontal: 12, paddingVertical: 7,
+        borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7,
     },
     btnPrimaryText: { color: '#fff', fontSize: 12, fontWeight: '700' },
     btnSecondary: {
