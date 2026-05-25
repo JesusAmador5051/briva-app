@@ -85,7 +85,6 @@ function Tabs({ navigation }: any) {
                 options={{ tabBarLabel: 'Atrasadas' }}
             />
 
-            {/* Tab central (posición 3 de 5) — solo el FAB */}
             <Tab.Screen
                 name="Agregar"
                 component={EmptyScreen}

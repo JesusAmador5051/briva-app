@@ -10,22 +10,23 @@ import {
 import { useState, useEffect, useCallback } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 
 
 
-import { getGamificacionSummary,getHistorial, GamificacionSummary,HistorialEntry } from '../../api/gamificacion';
+import { getGamificacionSummary, getHistorial, GamificacionSummary, HistorialEntry } from '../../api/gamificacion';
 
 const DIAS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'HOY'];
 
 const getNivel = (xp: number) => {
     const niveles = [
-        { nivel: 1, min: 0,    max: 500  },
-        { nivel: 2, min: 500,  max: 1000 },
+        { nivel: 1, min: 0, max: 500 },
+        { nivel: 2, min: 500, max: 1000 },
         { nivel: 3, min: 1000, max: 2000 },
         { nivel: 4, min: 2000, max: 3500 },
         { nivel: 5, min: 3500, max: 5000 },
         { nivel: 6, min: 5000, max: 8000 },
-        { nivel: 7, min: 8000, max: 12000},
+        { nivel: 7, min: 8000, max: 12000 },
     ];
     const found = niveles.find(n => xp >= n.min && xp < n.max) ?? niveles[niveles.length - 1];
     return found;
@@ -62,8 +63,12 @@ export default function ProgresoScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [tab, setTab] = useState<TabType>('historial');
 
+    
+    const [error, setError] = useState(false);
+
     const cargarDatos = useCallback(async (silent = false) => {
         if (!silent) setLoading(true);
+        setError(false);
         try {
             const [sum, hist] = await Promise.all([
                 getGamificacionSummary(),
@@ -73,14 +78,19 @@ export default function ProgresoScreen() {
             setHistorial(hist.data);
             setHistorialTotal(hist.total);
             setPage(1);
-        } catch {}
-        finally {
+        } catch {
+            setError(true);   // ahora sí sabemos que falló
+        } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, []);
 
-    useEffect(() => { cargarDatos(); }, []);
+    useFocusEffect(
+        useCallback(() => {
+            cargarDatos();
+        }, [cargarDatos])
+    );
 
     const cargarMas = async () => {
         if (loadingMore || historial.length >= historialTotal) return;
@@ -94,7 +104,7 @@ export default function ProgresoScreen() {
     };
 
     const nivel = summary ? getNivel(summary.xp) : null;
-    const progreso = nivel && summary ? (summary.xp - nivel.min) / (nivel.max - nivel.min): 0;
+    const progreso = nivel && summary ? (summary.xp - nivel.min) / (nivel.max - nivel.min) : 0;
 
     const rachasSemana = DIAS.map((_, i) => {
         if (!summary) return false;
