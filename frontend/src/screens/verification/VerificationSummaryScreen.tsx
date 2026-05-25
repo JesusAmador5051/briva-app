@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Actividad } from '../../types/actividades.types';
 import { CATEGORIA_LABEL } from '../actividad/constants/actividades.cons';
 import { manualUnlockFn } from '../../api/verification.api';
+import { useConfigStore } from '../../store/configStore';
+import { CommonActions } from '@react-navigation/native';
 
 // Helper para formatear duración idéntico al HomeScreen
 const duracionLabel = (minutos: number): string => {
@@ -28,6 +30,8 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
     const { actividad }: { actividad: Actividad } = route.params;
 
     const [isLoading, setIsLoading] = useState(false);
+
+    const config = useConfigStore((state) => state.config);
 
     // Generamos dinámicamente la lista de pasos según la configuración de la actividad
     const pasos = useMemo(() => {
@@ -62,7 +66,9 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
 
     const executeManualUnlock = async () => {
         
-        if (actividad.routineMode === 'strict' || actividad.routineMode === 'normal') {
+        const mode = config?.routineMode || 'normal';
+
+        if (mode === 'strict' || mode === 'normal') {
             navigation.navigate('VerificationPenalty', { actividad });
             return; 
         }
@@ -80,7 +86,17 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                         text: 'Entendido', 
                         // Tras confirmar, lo enviamos al HomeStack
                         onPress: () => {
-                            navigation.navigate('Tabs', { screen: 'Home' });
+                            navigation.dispatch(
+                                CommonActions.reset({
+                                    index: 0,
+                                    routes: [
+                                        { 
+                                            name: 'Tabs', 
+                                            params: { screen: 'Home' } 
+                                        }
+                                    ],
+                                })
+                            );
                         }
                     }
                 ]

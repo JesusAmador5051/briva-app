@@ -12,16 +12,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppBlocker } from '../../hooks/useAppBlocker'; // <-- Importamos tu hook nativo
 import { manualUnlockFn } from '../../api/verification.api';
+import { useConfigStore } from '../../store/configStore';
 
 export default function VerificationPenaltyScreen({ route, navigation }: any) {
     const insets = useSafeAreaInsets();
     const { actividad } = route.params;
+    const config = useConfigStore((state) => state.config);
+    const mode = config?.routineMode || 'normal';
+
 
     // Extraemos la función para sincronizar/desbloquear apps
     const { syncBlockedApps } = useAppBlocker();
 
     // 10 minutos = 600 segundos (ajusta este valor si necesitas menos tiempo de prueba)
-    const initialTime = actividad.routineMode === 'strict' ? 600 : 300; 
+    const initialTime = mode === 'strict' ? 600 : 300; 
     const [timeLeft, setTimeLeft] = useState(initialTime);
 
     const endTimeRef = useRef(Date.now() + initialTime * 1000);
@@ -77,7 +81,12 @@ export default function VerificationPenaltyScreen({ route, navigation }: any) {
                 [
                     { 
                         text: 'Ir al Inicio', 
-                        onPress: () => navigation.navigate('Tabs', { screen: 'Home' }) 
+                        onPress: () => {
+                            navigation.reset({
+                                index: 0,
+                                routes: [{ name: 'Tabs', params: { screen: 'Home' } }],
+                            });
+                        } 
                     }
                 ]
             );
@@ -85,7 +94,10 @@ export default function VerificationPenaltyScreen({ route, navigation }: any) {
             console.warn("Error al desbloquear apps:", error);
             // Redirigimos de todas formas aunque falle el código nativo
             await syncBlockedApps([]);
-            navigation.navigate('Tabs', { screen: 'Home' });
+            navigation.reset({
+                index: 0,
+                routes: [{ name: 'Tabs', params: { screen: 'Home' } }],
+            });
         }
     };
 
@@ -116,7 +128,7 @@ export default function VerificationPenaltyScreen({ route, navigation }: any) {
                 <View style={styles.warningCard}>
                     <Ionicons name="warning" size={20} color="#D84315" style={styles.warningIcon} />
                     <Text style={styles.warningText}>
-                        <Text style={{ fontWeight: '700' }}>Modo {actividad.routineMode === 'strict' ? 'Estricto' : 'Normal'}:</Text>
+                        <Text style={{ fontWeight: '700' }}>Modo {mode === 'strict' ? 'Estricto' : 'Normal'}:</Text>
                         La actividad se registró como no completada. No ganarás XP.
                     </Text>
                 </View>
