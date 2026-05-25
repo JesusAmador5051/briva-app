@@ -124,14 +124,17 @@ export default function ProfileScreen({ navigation }: any) {
     };
 
     const guardarConfigLocal = async (datos: UpdateConfigDto) => {
-        setSaving(true);
+        const configAnterior = config;
+    
+        // cast para evitar el error de tipos
+        if (config) setConfig({ ...config, ...datos } as typeof config);
+    
         try {
             const actualizada = await updateConfig(datos);
             setConfig(actualizada);
         } catch {
+            if (configAnterior) setConfig(configAnterior);
             Alert.alert('Error', 'No se pudo guardar la configuración');
-        } finally {
-            setSaving(false);
         }
     };
 
@@ -155,7 +158,7 @@ export default function ProfileScreen({ navigation }: any) {
         <>
             <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
                 <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-                    <Text style={styles.headerTitle}><Text style={{color:'#0D1B3E'}}>Mi </Text><Text style={{color:'#1FA9A6'}}>Perfil</Text></Text>
+                    <Text style={styles.headerTitle}><Text style={{ color: '#0D1B3E' }}>Mi </Text><Text style={{ color: '#1FA9A6' }}>Perfil</Text></Text>
                     <Text style={styles.headerSub}>Configuración y preferencias</Text>
                 </View>
                 <ScrollView
@@ -164,197 +167,197 @@ export default function ProfileScreen({ navigation }: any) {
                     showsVerticalScrollIndicator={false}
                 >
 
-                <View style={styles.content}>
-                    {!allPermissionsGranted && (
-                        <>
-                            <View style={styles.permisoBanner}>
-                                <Ionicons name="warning-outline" size={18} color="#C85E02" />
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.permisoBannerTitulo}>
-                                        Activa el bloqueo de apps
-                                    </Text>
-                                    <Text style={styles.permisoBannerDesc}>
-                                        Faltan permisos para que el bloqueo funcione
-                                    </Text>
-                                </View>
-                            </View>
-
-                            <View style={[styles.card, { marginBottom: 8 }]}>
-                                <TouchableOpacity
-                                    style={[styles.navRow, styles.itemBorder]}
-                                    onPress={openAccessibilitySettings}
-                                >
-                                    <Ionicons name="accessibility-outline" size={20} color="#1FA9A6" />
-                                    <Text style={styles.navRowText}>1. Activar Accesibilidad</Text>
-                                    <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                    style={styles.navRow}
-                                    onPress={openOverlaySettings}
-                                >
-                                    <Ionicons name="layers-outline" size={20} color="#1FA9A6" />
-                                    <Text style={styles.navRowText}>2. Mostrar encima de apps</Text>
-                                    <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                                </TouchableOpacity>
-                            </View>
-                        </>
-                    )}
-
-                    <Text style={styles.seccionTitulo}>Modo de rutina</Text>
-                    <View style={styles.card}>
-                        {MODOS_RUTINA.map((modo, index) => (
-                            <TouchableOpacity
-                                key={modo.value}
-                                style={[
-                                    styles.modoItem,
-                                    index < MODOS_RUTINA.length - 1 && styles.itemBorder,
-                                    config?.routineMode === modo.value && styles.modoItemActivo,
-                                ]}
-                                onPress={() => cambiarModoRutina(modo.value)}
-                                disabled={saving}
-                            >
-                                <View style={{ flex: 1 }}>
-                                    <Text style={[styles.modoLabel, config?.routineMode === modo.value && styles.modoLabelActivo]}>
-                                        {modo.label}
-                                    </Text>
-                                    <Text style={styles.modoDesc}>{modo.descripcion}</Text>
-                                </View>
-                                {config?.routineMode === modo.value && (
-                                    <Ionicons name="checkmark-circle" size={20} color="#1FA9A6" />
-                                )}
-                            </TouchableOpacity>
-                        ))}
-                    </View>
-
-                    <Text style={styles.seccionTitulo}>Gamificación</Text>
-                    <View style={styles.card}>
-                        <View style={styles.switchRow}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.switchLabel}>Recompensas y XP</Text>
-                                <Text style={styles.itemDesc}>Gana puntos al completar actividades</Text>
-                            </View>
-                            <Switch
-                                value={config?.rewardsEnabled ?? false}
-                                onValueChange={(value) => { guardarConfigLocal({ rewardsEnabled: value }); }}
-                                trackColor={{ false: '#ddd', true: '#1FA9A6' }}
-                                thumbColor={config?.rewardsEnabled ? '#fff' : '#f4f3f4'}
-                                disabled={saving}
-                            />
-                        </View>
-                    </View>
-
-                    <Text style={styles.seccionTitulo}>Bloqueo de apps</Text>
-                    <View style={styles.card}>
-                        <TouchableOpacity
-                            style={styles.navRow}
-                            onPress={() => navigation.navigate('BlockedApps')}
-                        >
-                            <Ionicons name="shield-outline" size={20} color="#1FA9A6" />
-                            <Text style={styles.navRowText}>Configurar apps bloqueadas</Text>
-                            <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                        </TouchableOpacity>
-                    </View>
-
-                    <Text style={styles.seccionTitulo}>Notificaciones</Text>
-                    <View style={styles.card}>
-                        <TouchableOpacity
-                            style={styles.navRow}
-                            onPress={() => navigation.navigate('Notificaciones')}
-                        >
-                            <Ionicons name="notifications-outline" size={20} color="#1FA9A6" />
-                            <Text style={styles.navRowText}>Configurar notificaciones</Text>
-                            <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                        </TouchableOpacity>
-                    </View>
-
-                                        {/* ── Google Calendar ── */}
-                    <Text style={styles.seccionTitulo}>Google Calendar</Text>
-                    <View style={styles.card}>
-                        {gcLoading ? (
-                            <View style={styles.gcLoadingRow}>
-                                <ActivityIndicator color="#1FA9A6" />
-                                <Text style={styles.gcLoadingText}>
-                                    {gcStatus?.connected ? 'Desconectando...' : 'Conectando...'}
-                                </Text>
-                            </View>
-                        ) : gcStatus?.connected ? (
+                    <View style={styles.content}>
+                        {!allPermissionsGranted && (
                             <>
-                                <View style={[styles.gcInfoRow, styles.itemBorder]}>
-                                    <Ionicons name="calendar" size={20} color="#1FA9A6" />
+                                <View style={styles.permisoBanner}>
+                                    <Ionicons name="warning-outline" size={18} color="#C85E02" />
                                     <View style={{ flex: 1 }}>
-                                        <Text style={styles.gcConectadoText}>Google Calendar vinculado</Text>
-                                        <Text style={styles.gcSyncText}>
-                                            Última sincronización: {gcStatus.lastSyncAt
-                                                ? new Date(gcStatus.lastSyncAt).toLocaleDateString('es-MX', {
-                                                    day: '2-digit',
-                                                    month: 'short',
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                })
-                                                : 'Nunca'}
+                                        <Text style={styles.permisoBannerTitulo}>
+                                            Activa el bloqueo de apps
+                                        </Text>
+                                        <Text style={styles.permisoBannerDesc}>
+                                            Faltan permisos para que el bloqueo funcione
                                         </Text>
                                     </View>
-                                    <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
                                 </View>
 
-                                {gcStatus.lastError && (
-                                    <View style={styles.gcErrorRow}>
-                                        <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
-                                        <Text style={styles.gcErrorText} numberOfLines={2}>
-                                            {gcStatus.lastError}
-                                        </Text>
-                                    </View>
-                                )}
-
-                                <TouchableOpacity
-                                    style={styles.gcDesconectarBtn}
-                                    onPress={disconnectCalendar}
-                                >
-                                    <Ionicons name="unlink-outline" size={16} color="#DC2626" />
-                                    <Text style={styles.gcDesconectarText}>Desvincular</Text>
-                                </TouchableOpacity>
+                                <View style={[styles.card, { marginBottom: 8 }]}>
+                                    <TouchableOpacity
+                                        style={[styles.navRow, styles.itemBorder]}
+                                        onPress={openAccessibilitySettings}
+                                    >
+                                        <Ionicons name="accessibility-outline" size={20} color="#1FA9A6" />
+                                        <Text style={styles.navRowText}>1. Activar Accesibilidad</Text>
+                                        <Ionicons name="chevron-forward" size={18} color="#aaa" />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={styles.navRow}
+                                        onPress={openOverlaySettings}
+                                    >
+                                        <Ionicons name="layers-outline" size={20} color="#1FA9A6" />
+                                        <Text style={styles.navRowText}>2. Mostrar encima de apps</Text>
+                                        <Ionicons name="chevron-forward" size={18} color="#aaa" />
+                                    </TouchableOpacity>
+                                </View>
                             </>
-                        ) : (
-                            <TouchableOpacity
-                                style={styles.gcConectarBtn}
-                                onPress={() => promptAsync({ showInRecents: true })}
-                                disabled={!request}
-                            >
-                                <Ionicons name="calendar-outline" size={20} color="#fff" />
-                                <Text style={styles.gcConectarText}>Vincular Google Calendar</Text>
-                            </TouchableOpacity>
                         )}
-                    </View>
 
-                    <Text style={styles.seccionTitulo}>Pomodoro por defecto</Text>
-                    <View style={styles.card}>
-                        <View style={styles.pomGrid}>
-                            <PomodoroInput label="Trabajo (min)" value={pomWork} onChange={(v) => { setPomWork(v); setPomEditado(true); }} />
-                            <PomodoroInput label="Descanso corto" value={pomShort} onChange={(v) => { setPomShort(v); setPomEditado(true); }} />
-                            <PomodoroInput label="Descanso largo" value={pomLong} onChange={(v) => { setPomLong(v); setPomEditado(true); }} />
-                            <PomodoroInput label="Ciclos" value={pomCycles} onChange={(v) => { setPomCycles(v); setPomEditado(true); }} />
+                        <Text style={styles.seccionTitulo}>Modo de rutina</Text>
+                        <View style={styles.card}>
+                            {MODOS_RUTINA.map((modo, index) => (
+                                <TouchableOpacity
+                                    key={modo.value}
+                                    style={[
+                                        styles.modoItem,
+                                        index < MODOS_RUTINA.length - 1 && styles.itemBorder,
+                                        config?.routineMode === modo.value && styles.modoItemActivo,
+                                    ]}
+                                    onPress={() => cambiarModoRutina(modo.value)}
+                                    disabled={saving}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[styles.modoLabel, config?.routineMode === modo.value && styles.modoLabelActivo]}>
+                                            {modo.label}
+                                        </Text>
+                                        <Text style={styles.modoDesc}>{modo.descripcion}</Text>
+                                    </View>
+                                    {config?.routineMode === modo.value && (
+                                        <Ionicons name="checkmark-circle" size={20} color="#1FA9A6" />
+                                    )}
+                                </TouchableOpacity>
+                            ))}
                         </View>
-                        {pomEditado && (
+
+                        <Text style={styles.seccionTitulo}>Gamificación</Text>
+                        <View style={styles.card}>
+                            <View style={styles.switchRow}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.switchLabel}>Recompensas y XP</Text>
+                                    <Text style={styles.itemDesc}>Gana puntos al completar actividades</Text>
+                                </View>
+                                <Switch
+                                    value={config?.rewardsEnabled ?? false}
+                                    onValueChange={(value) => { guardarConfigLocal({ rewardsEnabled: value }); }}
+                                    trackColor={{ false: '#ddd', true: '#1FA9A6' }}
+                                    thumbColor={config?.rewardsEnabled ? '#fff' : '#f4f3f4'}
+                                    disabled={saving}
+                                />
+                            </View>
+                        </View>
+
+                        <Text style={styles.seccionTitulo}>Bloqueo de apps</Text>
+                        <View style={styles.card}>
                             <TouchableOpacity
-                                style={[styles.btnGuardar, saving && { opacity: 0.6 }]}
-                                onPress={guardarPomodoro}
-                                disabled={saving}
+                                style={styles.navRow}
+                                onPress={() => navigation.navigate('BlockedApps')}
                             >
-                                <Ionicons name="checkmark" size={16} color="#fff" />
-                                <Text style={styles.btnGuardarText}>{saving ? 'Guardando...' : 'Guardar cambios'}</Text>
+                                <Ionicons name="shield-outline" size={20} color="#1FA9A6" />
+                                <Text style={styles.navRowText}>Configurar apps bloqueadas</Text>
+                                <Ionicons name="chevron-forward" size={18} color="#aaa" />
                             </TouchableOpacity>
-                        )}
-                    </View>
+                        </View>
 
-                    <Text style={styles.seccionTitulo}>Cuenta</Text>
-                    <View style={styles.card}>
-                        <TouchableOpacity style={styles.logoutRow} onPress={() => setModalLogout(true)}>
-                            <Ionicons name="log-out-outline" size={20} color="#DC2626" />
-                            <Text style={styles.logoutText}>Cerrar sesión</Text>
-                        </TouchableOpacity>
-                    </View>
+                        <Text style={styles.seccionTitulo}>Notificaciones</Text>
+                        <View style={styles.card}>
+                            <TouchableOpacity
+                                style={styles.navRow}
+                                onPress={() => navigation.navigate('Notificaciones')}
+                            >
+                                <Ionicons name="notifications-outline" size={20} color="#1FA9A6" />
+                                <Text style={styles.navRowText}>Configurar notificaciones</Text>
+                                <Ionicons name="chevron-forward" size={18} color="#aaa" />
+                            </TouchableOpacity>
+                        </View>
 
-                </View>
+                        {/* ── Google Calendar ── */}
+                        <Text style={styles.seccionTitulo}>Google Calendar</Text>
+                        <View style={styles.card}>
+                            {gcLoading ? (
+                                <View style={styles.gcLoadingRow}>
+                                    <ActivityIndicator color="#1FA9A6" />
+                                    <Text style={styles.gcLoadingText}>
+                                        {gcStatus?.connected ? 'Desconectando...' : 'Conectando...'}
+                                    </Text>
+                                </View>
+                            ) : gcStatus?.connected ? (
+                                <>
+                                    <View style={[styles.gcInfoRow, styles.itemBorder]}>
+                                        <Ionicons name="calendar" size={20} color="#1FA9A6" />
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.gcConectadoText}>Google Calendar vinculado</Text>
+                                            <Text style={styles.gcSyncText}>
+                                                Última sincronización: {gcStatus.lastSyncAt
+                                                    ? new Date(gcStatus.lastSyncAt).toLocaleDateString('es-MX', {
+                                                        day: '2-digit',
+                                                        month: 'short',
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    })
+                                                    : 'Nunca'}
+                                            </Text>
+                                        </View>
+                                        <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
+                                    </View>
+
+                                    {gcStatus.lastError && (
+                                        <View style={styles.gcErrorRow}>
+                                            <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
+                                            <Text style={styles.gcErrorText} numberOfLines={2}>
+                                                {gcStatus.lastError}
+                                            </Text>
+                                        </View>
+                                    )}
+
+                                    <TouchableOpacity
+                                        style={styles.gcDesconectarBtn}
+                                        onPress={disconnectCalendar}
+                                    >
+                                        <Ionicons name="unlink-outline" size={16} color="#DC2626" />
+                                        <Text style={styles.gcDesconectarText}>Desvincular</Text>
+                                    </TouchableOpacity>
+                                </>
+                            ) : (
+                                <TouchableOpacity
+                                    style={styles.gcConectarBtn}
+                                    onPress={() => promptAsync({ showInRecents: true })}
+                                    disabled={!request}
+                                >
+                                    <Ionicons name="calendar-outline" size={20} color="#fff" />
+                                    <Text style={styles.gcConectarText}>Vincular Google Calendar</Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+
+                        <Text style={styles.seccionTitulo}>Pomodoro por defecto</Text>
+                        <View style={styles.card}>
+                            <View style={styles.pomGrid}>
+                                <PomodoroInput label="Trabajo (min)" value={pomWork} onChange={(v) => { setPomWork(v); setPomEditado(true); }} />
+                                <PomodoroInput label="Descanso corto" value={pomShort} onChange={(v) => { setPomShort(v); setPomEditado(true); }} />
+                                <PomodoroInput label="Descanso largo" value={pomLong} onChange={(v) => { setPomLong(v); setPomEditado(true); }} />
+                                <PomodoroInput label="Ciclos" value={pomCycles} onChange={(v) => { setPomCycles(v); setPomEditado(true); }} />
+                            </View>
+                            {pomEditado && (
+                                <TouchableOpacity
+                                    style={[styles.btnGuardar, saving && { opacity: 0.6 }]}
+                                    onPress={guardarPomodoro}
+                                    disabled={saving}
+                                >
+                                    <Ionicons name="checkmark" size={16} color="#fff" />
+                                    <Text style={styles.btnGuardarText}>{saving ? 'Guardando...' : 'Guardar cambios'}</Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+
+                        <Text style={styles.seccionTitulo}>Cuenta</Text>
+                        <View style={styles.card}>
+                            <TouchableOpacity style={styles.logoutRow} onPress={() => setModalLogout(true)}>
+                                <Ionicons name="log-out-outline" size={20} color="#DC2626" />
+                                <Text style={styles.logoutText}>Cerrar sesión</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                    </View>
                 </ScrollView>
             </View>
 

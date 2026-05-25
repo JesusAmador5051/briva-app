@@ -260,7 +260,6 @@ function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onE
                 </Text>
             </View>
 
-            {/* Acciones */}
             <View style={tarjStyles.accionesRow}>
                 <TouchableOpacity style={[tarjStyles.btnPrimary, { backgroundColor: pal.border }]} onPress={onReprogramar}>
                     <Ionicons name="calendar-outline" size={13} color="#fff" />
@@ -425,7 +424,7 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
     );
 }
 
-// ─── Estilos ──────────────────────────────────────────────────────────────────
+
 const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F0FAFA' },
     header: {

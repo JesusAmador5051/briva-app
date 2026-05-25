@@ -63,8 +63,12 @@ export default function ProgresoScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [tab, setTab] = useState<TabType>('historial');
 
+    
+    const [error, setError] = useState(false);
+
     const cargarDatos = useCallback(async (silent = false) => {
         if (!silent) setLoading(true);
+        setError(false);
         try {
             const [sum, hist] = await Promise.all([
                 getGamificacionSummary(),
@@ -74,8 +78,9 @@ export default function ProgresoScreen() {
             setHistorial(hist.data);
             setHistorialTotal(hist.total);
             setPage(1);
-        } catch { }
-        finally {
+        } catch {
+            setError(true);   // ahora sí sabemos que falló
+        } finally {
             setLoading(false);
             setRefreshing(false);
         }
@@ -94,7 +99,7 @@ export default function ProgresoScreen() {
             const res = await getHistorial(page + 1, 10);
             setHistorial(prev => [...prev, ...res.data]);
             setPage(prev => prev + 1);
-        } catch { }
+        } catch {}
         finally { setLoadingMore(false); }
     };
 

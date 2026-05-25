@@ -51,35 +51,33 @@ export default function BlockedAppsScreen({ navigation }: any) {
     
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        const cargarApps = async () => {
-            try {
-                if (!InstalledApps) {
-                    setCargandoApps(false);
-                    return;
-                }
-                const apps = await InstalledApps.getApps();
-                const lista = apps
-                    .map((a: any) => ({
-                        appPackage: a.packageName,
-                        label: a.appName,
-                        icon: a.icon,
-                    }))
-                    .filter((a: any) =>
-                        !a.appPackage.startsWith('com.android.') &&
-                        !a.appPackage.startsWith('com.google.android.')
-                    )
-                    .sort((a: any, b: any) => a.label.localeCompare(b.label));
-                setAppsInstaladas(lista);
-            } catch (e) {
-                console.warn('Error:', e);
-                setAppsInstaladas([]);
-            } finally {
-                setCargandoApps(false);
-            }
-        };
-        cargarApps();
-    }, []);
+   // Reemplaza el useEffect de carga
+useEffect(() => {
+    const timer = setTimeout(async () => {
+        try {
+            if (!InstalledApps) { setCargandoApps(false); return; }
+            const apps = await InstalledApps.getApps();
+            const lista = apps
+                .map((a: any) => ({
+                    appPackage: a.packageName,
+                    label: a.appName,
+                    icon: a.icon,
+                }))
+                .filter((a: any) =>
+                    !a.appPackage.startsWith('com.android.') &&
+                    !a.appPackage.startsWith('com.google.android.')
+                )
+                .sort((a: any, b: any) => a.label.localeCompare(b.label));
+            setAppsInstaladas(lista);
+        } catch {
+            setAppsInstaladas([]);
+        } finally {
+            setCargandoApps(false);
+        }
+    }, 50);
+
+    return () => clearTimeout(timer);
+}, []);
 
     const toggleApp = (appPackage: string) => {
         setSeleccionadas((prev) => {
