@@ -23,7 +23,6 @@ export class ConfigService {
     private readonly dataSource: DataSource,
   ) {}
 
-  // Inicialización perezosa: crea la config con defaults si no existe
   private async findOrCreateNotificationConfig(
     userId: string,
   ): Promise<NotificationConfig> {

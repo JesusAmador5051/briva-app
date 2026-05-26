@@ -54,6 +54,8 @@ export class NotificationsService {
 
   async registerToken(userId: string, dto: RegisterTokenDto): Promise<void> {
     // Eliminar tokens anteriores del mismo usuario y plataforma
+    await this.deviceTokenRepo.delete({ token: dto.token });
+
     await this.deviceTokenRepo.delete({ userId, platform: dto.platform });
 
     await this.deviceTokenRepo.save({

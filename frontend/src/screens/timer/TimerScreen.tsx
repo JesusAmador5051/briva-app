@@ -27,6 +27,7 @@ export default function TimerScreen({ navigation, route }: any) {
         corriendo, pausado, finalizado, sinIniciar,
         formatearTiempo, segundosFase,
         iniciar, pausar, reanudar, finalizar,
+        saltarFase,
     } = useTimer(actividad);
 
     const esPomodoro = actividad.timerType === 'pomodoro';
@@ -140,6 +141,7 @@ export default function TimerScreen({ navigation, route }: any) {
                                 {esPomodoro && (
                                     <TouchableOpacity
                                         style={[styles.btnRedondo, { backgroundColor: '#888' }, loading && { opacity: 0.6 }]}
+                                        onPress={saltarFase}
                                         disabled={loading}
                                     >
                                         <Ionicons name="play-skip-forward" size={20} color="#fff" />

@@ -12,7 +12,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-// 🟢 Importamos el manipulador para comprimir antes de convertir a Base64
 import * as ImageManipulator from 'expo-image-manipulator';
 import { evaluatePhotoFn } from '../../api/verification.api';
 
@@ -37,7 +36,7 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
             allowsEditing: true,
             aspect: [4, 3],
             quality: 0.1, // Calidad media inicial
-            base64: false, // 🔴 NO pedir Base64 aquí (Evita el crasheo de memoria)
+            base64: false, 
         });
 
         if (!resultado.canceled && resultado.assets && resultado.assets.length > 0) {
@@ -53,30 +52,31 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
         }
         
         // 1. Encendemos el estado de carga y bloqueamos botones
-        setEvaluating(true);
+       setEvaluating(true);
+    console.log("=== 1. INICIANDO PROCESO ===");
 
-        try {
-            const fotoComprimida = await ImageManipulator.manipulateAsync(
-                fotoUri,
-                [{ resize: { width: 1200 } }], 
-                { 
-                    compress: 0.8, 
-                    format: ImageManipulator.SaveFormat.JPEG,
-                    base64: false 
-                }
-            );
+    try {
+    
+        const fotoComprimida = await ImageManipulator.manipulateAsync(
+            fotoUri,
+            [{ resize: { width: 800 } }], 
+            { 
+                compress: 0.6, 
+                format: ImageManipulator.SaveFormat.JPEG,
+                base64: false 
+            }
+        );
+        console.log("=== 2. COMPRESIÓN TERMINADA, BASE64 GENERADO ===");
 
-            const result = await evaluatePhotoFn(actividad.id, fotoComprimida.uri);
+        console.log("=== 3. ENVIANDO A LA API... (Esperando respuesta) ===");
+        const result = await evaluatePhotoFn(actividad.id, fotoComprimida.uri);
+        console.log("=== 4. RESPUESTA RECIBIDA DESDE EL BACKEND ===");
 
-            console.log("=== RESPUESTA DEL BACKEND EN MODO AMBOS ===", JSON.stringify(result, null, 2));
-
-            // 🟢 LA SOLUCIÓN: Si es modo BOTH, leemos 'photoApproved'. Si es solo PHOTO, leemos 'approved'.
             const fotoAceptada = actividad.verificationMethod === 'both' || actividad.verificationMethod === 'BOTH'
             ? result.photoApproved 
             : result.approved;
 
         if (fotoAceptada) {
-            // 📸 ¡La foto está perfecta!
             if (actividad.verificationMethod === 'both' || actividad.verificationMethod === 'BOTH') {
                 // Modo Ambos: Pasamos al paso 2 (Preguntas)
                 Alert.alert(
@@ -96,7 +96,6 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                 );
             }
         } else {
-            // ❌ Este bloque SÓLO se ejecutará si 'photoAceptada' es false (es decir, cuando mandes la foto que NO ES)
             setFotoUri(null); 
             Alert.alert(
                 'Foto no válida ❌',
@@ -111,7 +110,6 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                 error?.response?.data?.message || 'Hubo un problema con el servidor al procesar la imagen.'
             );
         } finally {
-            // 🟢 LA MAGIA ESTÁ AQUÍ: Este bloque garantiza que el spinner se apague SIEMPRE
             setEvaluating(false);
         }
     };

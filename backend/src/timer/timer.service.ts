@@ -40,11 +40,13 @@ export class TimerService {
       throw new NotFoundException('Actividad no encontrada');
     }
 
+    /*
     if ((activity.timerType as string) === 'none') {
       throw new BadRequestException(
         'Esta actividad no tiene temporizador configurado',
       );
     }
+    */
 
     const existing = await this.timerRepo.findOne({
       where: [
@@ -67,7 +69,10 @@ export class TimerService {
       );
     }
 
-    const timerType = activity.timerType;
+    const timerType: TimerType =
+      activity.timerType !== TimerType.NONE
+        ? activity.timerType
+        : ((dto.timerType as TimerType) ?? TimerType.SIMPLE);
     const now = new Date();
 
     let pomodoroConfig: PomodoroConfig | null = null;
@@ -184,6 +189,58 @@ export class TimerService {
       .set({ timeWorked: () => `time_worked + ${totalSeconds}` })
       .where('id = :id', { id: session.activityId })
       .execute();
+    return this.timerRepo.findOneOrFail({ where: { id: sessionId } });
+  }
+
+  async nextPhase(user: User, sessionId: string): Promise<TimerSession> {
+    const session = await this.findSessionOrFail(sessionId, user.id);
+
+    if (session.timerType !== TimerType.POMODORO) {
+      throw new BadRequestException('Esta sesión no es de tipo Pomodoro');
+    }
+
+    if (session.status === TimerStatus.FINISHED) {
+      throw new BadRequestException('El temporizador ya fue finalizado');
+    }
+
+    const now = new Date();
+    const updates: Partial<TimerSession> = {
+      phaseStartedAt: now,
+    };
+
+    // Si estaba corriendo, guardamos el tiempo acumulado antes de saltar
+    if (session.status === TimerStatus.RUNNING) {
+      const secondsSinceLastStart = Math.floor(
+        (now.getTime() - session.startedAt.getTime()) / 1000,
+      );
+      updates.accumulatedSeconds =
+        session.accumulatedSeconds + secondsSinceLastStart;
+      updates.startedAt = now;
+    }
+
+    const currentPhase = session.currentPhase;
+    // Fallback a 4 ciclos si no hay config
+    const config =
+      session.pomodoroConfig ?? ({ cyclesBeforeLongBreak: 4 } as any);
+    const maxCycles = config.cyclesBeforeLongBreak;
+
+    if (currentPhase === PomodoroPhase.WORK) {
+      // De Trabajo pasa a Descanso
+      const nextCompletedCycles = session.completedCycles + 1;
+      updates.completedCycles = nextCompletedCycles;
+
+      if (nextCompletedCycles % maxCycles === 0) {
+        updates.currentPhase = PomodoroPhase.LONG_BREAK;
+      } else {
+        updates.currentPhase = PomodoroPhase.SHORT_BREAK;
+      }
+    } else {
+      // De Descanso (cualquiera) vuelve a Trabajo
+      updates.currentPhase = PomodoroPhase.WORK;
+      updates.currentCycle = session.currentCycle + 1;
+    }
+
+    await this.timerRepo.update(sessionId, updates);
     return this.timerRepo.findOneOrFail({ where: { id: sessionId } });
   }
 

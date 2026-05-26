@@ -47,7 +47,7 @@ export default {
       "./plugins/withAppBlocker",
     ],
     extra: {
-      apiUrl: process.env.API_URL || "http://192.168.1.77:3000/api",
+      apiUrl: process.env.API_URL || "http://192.168.0.7:3000/api",
       googleAndroidClientId: process.env.GOOGLE_ANDROID_CLIENT_ID,
       eas: {
         projectId: "65a6fcce-ab00-499c-b4d0-4acc72e0df36",

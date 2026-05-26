@@ -385,26 +385,46 @@ export default function HomeScreen({ navigation, route }: any) {
                                 onPress={() => handleToggleCard(act.id)}
                                 onLongPress={() => setModalActividad(act)}
                                 onCompletar={() => {
-                                    if (
-                                        act.status === 'in_progress' &&
-                                        (act.verificationMethod === 'photo' || act.verificationMethod === 'questions' || act.verificationMethod === 'both')
-                                    ) {
-                                        navigation.navigate('VerificationSummary', { actividad: act });
-                                    } else {
-                                        let nuevoStatus = act.status;
 
-                                        if (act.status === 'pending' || act.status === 'overdue') {
-                                            nuevoStatus = 'in_progress';
-                                        } else if (act.status === 'in_progress') {
-                                            nuevoStatus = 'completed';
+                                    console.log('--- DATOS DE LA ACTIVIDAD ---');
+                                    console.log('Status actual:', act.status);
+                                    console.log('Tipo de Timer:', act.timerType);
+                                    console.log('Verificación:', act.verificationMethod);
+                                if (
+                                    act.status === 'in_progress' &&
+                                    (act.verificationMethod === 'photo' || act.verificationMethod === 'questions' || act.verificationMethod === 'both')
+                                ) {
+                                    navigation.navigate('VerificationSummary', { actividad: act });
+                                } else {
+                                    let nuevoStatus = act.status;
+
+                                    if (act.status === 'pending' || act.status === 'overdue') {
+            
+                                    if (act.timerType === 'pomodoro' || act.timerType === 'simple') {
+                                        
+                                        if (act.verificationMethod !== 'none') {
+                                            navigation.navigate('VerificationSummary', { 
+                                                actividad: act, 
+                                                autoStartTimer: true 
+                                            });
+                                        } else {
+                                            navigation.navigate('Timer', { actividad: act });
                                         }
-
-                                        actualizarActividad({
-                                            ...act,
-                                            status: nuevoStatus
-                                        });
+                                        return;
                                     }
-                                }}
+
+                                    nuevoStatus = 'in_progress';
+
+                                    } else if (act.status === 'in_progress') {
+                                        nuevoStatus = 'completed';
+                                    }
+
+                                    actualizarActividad({
+                                        ...act,
+                                        status: nuevoStatus
+                                    });
+                                }
+                            }}
                             />
                         </View>
                     );

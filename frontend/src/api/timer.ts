@@ -25,3 +25,8 @@ export const getEstadoTimer = async (activityId: string): Promise<TimerSession> 
     const response = await api.get<TimerSession>(`/temporizador/${activityId}/estado`);
     return response.data;
 };
+
+export const saltarFaseTimer = async (sessionId: string): Promise<TimerSession> => {
+    const response = await api.put<TimerSession>(`/temporizador/${sessionId}/siguiente`); 
+    return response.data;
+};
