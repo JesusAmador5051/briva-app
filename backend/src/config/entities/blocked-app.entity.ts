@@ -4,7 +4,6 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 
@@ -12,7 +11,12 @@ export type AppPriorityLevel = 'low' | 'medium' | 'high';
 
 @Entity('blocked_apps')
 export class BlockedApp {
-  @PrimaryGeneratedColumn('uuid')
+  @Column({
+    type: 'uuid',
+    primary: true,
+    generated: false,
+    default: () => 'gen_random_uuid()',
+  })
   id!: string;
 
   @Column({ name: 'user_id' })

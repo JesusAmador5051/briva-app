@@ -1,17 +1,16 @@
 import { Exclude } from 'class-transformer';
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, UpdateDateColumn } from 'typeorm';
 
 export type RoutineMode = 'flexible' | 'normal' | 'strict';
 
 @Entity('users')
 export class User {
-  @PrimaryGeneratedColumn('uuid')
+  @Column({
+    type: 'uuid',
+    primary: true,
+    generated: false,
+    default: () => 'gen_random_uuid()',
+  })
   id!: string;
 
   @Column({ unique: true })

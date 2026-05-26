@@ -4,7 +4,6 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 
@@ -15,7 +14,12 @@ export enum DevicePlatform {
 
 @Entity('device_tokens')
 export class DeviceToken {
-  @PrimaryGeneratedColumn('uuid')
+  @Column({
+    type: 'uuid',
+    primary: true,
+    generated: false,
+    default: () => 'gen_random_uuid()',
+  })
   id!: string;
 
   @Column({ name: 'user_id' })

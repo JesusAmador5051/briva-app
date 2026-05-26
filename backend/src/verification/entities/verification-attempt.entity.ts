@@ -4,7 +4,6 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
 } from 'typeorm';
 import {
   Activity,
@@ -21,7 +20,12 @@ export interface XpBreakdown {
 
 @Entity('verification_attempts')
 export class VerificationAttempt {
-  @PrimaryGeneratedColumn('uuid')
+  @Column({
+    type: 'uuid',
+    primary: true,
+    generated: false,
+    default: () => 'gen_random_uuid()',
+  })
   id!: string;
 
   @Column({ name: 'activity_id' })

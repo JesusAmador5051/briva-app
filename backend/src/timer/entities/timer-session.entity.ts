@@ -4,7 +4,6 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import {
@@ -28,7 +27,12 @@ export enum PomodoroPhase {
 
 @Entity('timer_sessions')
 export class TimerSession {
-  @PrimaryGeneratedColumn('uuid')
+  @Column({
+    type: 'uuid',
+    primary: true,
+    generated: false,
+    default: () => 'gen_random_uuid()',
+  })
   id!: string;
 
   @Column({ name: 'activity_id' })

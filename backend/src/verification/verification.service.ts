@@ -14,7 +14,7 @@ import {
   VerificationMethod,
 } from '../activities/entities/activity.entity';
 import { User } from '../users/entities/user.entity';
-import { GeminiService } from '../common/services/gemini.service';
+import { AzureOpenAIService } from '../common/services/azure-openai.service';
 import { SupabaseStorageService } from '../common/services/supabase-storage.service';
 import { EvaluateQuestionsDto } from './dto/evaluate-questions.dto';
 import { GenerateQuestionsDto } from './dto/generate-questions.dto';
@@ -46,7 +46,7 @@ export class VerificationService {
     private readonly activityRepo: Repository<Activity>,
     @InjectRepository(VerificationAttempt)
     private readonly attemptRepo: Repository<VerificationAttempt>,
-    private readonly geminiService: GeminiService,
+    private readonly azureOpenAIService: AzureOpenAIService,
     private readonly storageService: SupabaseStorageService,
     private readonly gamificationService: GamificationService,
   ) {}
@@ -72,7 +72,7 @@ export class VerificationService {
       path,
     );
 
-    const analysis = await this.geminiService.analyzePhoto(
+    const analysis = await this.azureOpenAIService.analyzePhoto(
       file.buffer.toString('base64'),
       file.mimetype,
       activity.title,
@@ -109,7 +109,7 @@ export class VerificationService {
       VerificationMethod.BOTH,
     ]);
 
-    const { questions } = await this.geminiService.generateQuestions(
+    const { questions } = await this.azureOpenAIService.generateQuestions(
       activity.title,
       activity.description,
     );
@@ -146,7 +146,7 @@ export class VerificationService {
       );
     }
 
-    const evaluation = await this.geminiService.evaluateAnswers(
+    const evaluation = await this.azureOpenAIService.evaluateAnswers(
       activity.title,
       activity.description,
       attempt.questionsGenerated,

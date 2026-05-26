@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Activity } from '../activities/entities/activity.entity';
-import { GeminiService } from '../common/services/gemini.service';
+import { AzureOpenAIService } from '../common/services/azure-openai.service';
 import { SupabaseStorageService } from '../common/services/supabase-storage.service';
 import { VerificationAttempt } from './entities/verification-attempt.entity';
 import { VerificationController } from './verification.controller';
@@ -14,6 +14,6 @@ import { GamificationModule } from '../gamification/gamification.module';
     GamificationModule,
   ],
   controllers: [VerificationController],
-  providers: [VerificationService, GeminiService, SupabaseStorageService],
+  providers: [VerificationService, AzureOpenAIService, SupabaseStorageService],
 })
 export class VerificationModule {}
