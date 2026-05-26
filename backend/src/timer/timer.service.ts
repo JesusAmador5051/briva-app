@@ -47,7 +47,7 @@ export class TimerService {
       );
     }
     */
-   
+
     const existing = await this.timerRepo.findOne({
       where: [
         {
@@ -69,9 +69,10 @@ export class TimerService {
       );
     }
 
-    const timerType: TimerType = activity.timerType !== TimerType.NONE 
-  ? activity.timerType 
-  : ((dto.timerType as TimerType) ?? TimerType.SIMPLE);
+    const timerType: TimerType =
+      activity.timerType !== TimerType.NONE
+        ? activity.timerType
+        : ((dto.timerType as TimerType) ?? TimerType.SIMPLE);
     const now = new Date();
 
     let pomodoroConfig: PomodoroConfig | null = null;
@@ -122,7 +123,6 @@ export class TimerService {
     const secondsSinceLastStart = Math.floor(
       (now.getTime() - session.startedAt.getTime()) / 1000,
     );
-    
 
     const updates: Partial<TimerSession> = {
       status: TimerStatus.PAUSED,
@@ -213,13 +213,15 @@ export class TimerService {
       const secondsSinceLastStart = Math.floor(
         (now.getTime() - session.startedAt.getTime()) / 1000,
       );
-      updates.accumulatedSeconds = session.accumulatedSeconds + secondsSinceLastStart;
+      updates.accumulatedSeconds =
+        session.accumulatedSeconds + secondsSinceLastStart;
       updates.startedAt = now;
     }
 
     const currentPhase = session.currentPhase;
     // Fallback a 4 ciclos si no hay config
-    const config = session.pomodoroConfig ?? { cyclesBeforeLongBreak: 4 } as any; 
+    const config =
+      session.pomodoroConfig ?? ({ cyclesBeforeLongBreak: 4 } as any);
     const maxCycles = config.cyclesBeforeLongBreak;
 
     if (currentPhase === PomodoroPhase.WORK) {

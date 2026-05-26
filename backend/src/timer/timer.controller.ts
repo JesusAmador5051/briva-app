@@ -103,9 +103,14 @@ export class TimerController {
   }
 
   @Put(':id/siguiente')
-  @ApiOperation({ summary: 'Avanza a la siguiente fase del Pomodoro (Trabajo/Descanso)' })
+  @ApiOperation({
+    summary: 'Avanza a la siguiente fase del Pomodoro (Trabajo/Descanso)',
+  })
   @ApiResponse({ status: 200, description: 'Fase avanzada exitosamente' })
-  @ApiResponse({ status: 400, description: 'La sesión no es de tipo Pomodoro o no está activa' })
+  @ApiResponse({
+    status: 400,
+    description: 'La sesión no es de tipo Pomodoro o no está activa',
+  })
   @ApiResponse({ status: 404, description: 'Sesión no encontrada' })
   nextPhase(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.timerService.nextPhase(user, id);

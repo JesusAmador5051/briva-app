@@ -131,7 +131,6 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
         );
     };
 
-    // 🟢 Handler para levantar tu pantalla de Timer acoplándole el modo Pomodoro por defecto
     const handleIniciarTimerOpcional = async () => {
     // 1. Mandamos SOLO la configuración del Pomodoro (sin el 'status')
     const payloadApi = {
@@ -169,7 +168,6 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
         });
 
     } catch (error: any) {
-        // 🟢 CATCH ANTIBALAS: Si el backend manda un arreglo, lo unimos con comas
         const errorData = error.response?.data?.message;
         const mensajeSeguro = Array.isArray(errorData) 
             ? errorData.join(', ') 
@@ -250,7 +248,6 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                     );
                 })}
 
-                {/* 🟢 CAMBIO APLICADO AQUÍ: El Pomodoro Opcional solo se muestra si no se seleccionó un timer previo */}
                 {(!actividad.timerType || actividad.timerType === 'none') && (
                     <>
                         {/* Separador del Pomodoro */}
