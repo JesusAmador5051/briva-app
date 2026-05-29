@@ -52,3 +52,7 @@ export const manualUnlockFn = async (activityId: string) => {
     return response.data;
 };
 
+export const completarSinVerificacionFn = async (activityId: string) => {
+    const response = await api.post('/verificacion/completar', { activityId });
+    return response.data;
+};

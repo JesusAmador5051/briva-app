@@ -19,31 +19,64 @@ export default function RegisterScreen({ navigation }: any) {
   const [showPasswd, setShowPasswd] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const [error, setError] = useState<String | null>(null);
-  const [passwordError, setPasswordError] = useState(false);
+  // Errores por campo
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+    general?: string;
+  }>({});
 
   const setTokens = useAuthStore((state) => state.setTokens);
 
+  const clearFieldError = (field: keyof typeof fieldErrors) => {
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const mapErrors = (messages: string | string[]) => {
+    const list = Array.isArray(messages) ? messages : [messages];
+    const errors: typeof fieldErrors = {};
+    for (const msg of list) {
+      const m = msg.toLowerCase();
+      if (m.includes('nombre')) {
+        errors.name = msg;
+      } else if (m.includes('correo') || m.includes('email')) {
+        errors.email = msg;
+      } else if (m.includes('confirmaci') || m.includes('coinciden')) {
+        errors.confirmPassword = msg;
+      } else if (m.includes('contrase')) {
+        errors.password = msg;
+      } else {
+        errors.general = msg;
+      }
+    }
+    return errors;
+  };
 
   const handleRegister = async () => {
-    if (!name || !email || !password || !confirmPassword) {
-      setError('Por favor completa todos los campos');
-      return;
+    // Validaciones locales antes de llamar al backend
+    const localErrors: typeof fieldErrors = {};
+    if (!name) localErrors.name = 'El nombre es obligatorio';
+    if (!email) localErrors.email = 'El correo electrónico es obligatorio';
+    if (!password) localErrors.password = 'La contraseña es obligatoria';
+    if (!confirmPassword) localErrors.confirmPassword = 'Confirma tu contraseña';
+    if (password && confirmPassword && password !== confirmPassword) {
+      localErrors.confirmPassword = 'Las contraseñas no coinciden';
     }
-
-    if (password !== confirmPassword) {
-      setError('Las contraseñas no coinciden');
-      setPasswordError(true);
+    if (Object.keys(localErrors).length > 0) {
+      setFieldErrors(localErrors);
       return;
     }
 
     try {
       setLoading(true);
+      setFieldErrors({});
       const response = await registerApi({ name, email, password, confirmPassword });
       await setTokens(response);
     } catch (error: any) {
-      const message = error.response?.data?.message || 'Error al registrarse, intenta de nuevo';
-      setError(message);
+      const message = error.response?.data?.message ?? 'Error al registrarse, intenta de nuevo';
+      setFieldErrors(mapErrors(message));
     } finally {
       setLoading(false);
     }
@@ -75,8 +108,8 @@ export default function RegisterScreen({ navigation }: any) {
 
         <View style={styles.card}>
 
-
-          {error && (
+          {/* Error general (ej. servidor caído) */}
+          {fieldErrors.general && (
             <View style={styles.errorBox}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                 <Image
@@ -84,75 +117,59 @@ export default function RegisterScreen({ navigation }: any) {
                   style={{ width: 20, height: 20, marginRight: 8 }}
                   resizeMode="contain"
                 />
-                <Text style={styles.errorText} numberOfLines={3}>
-                  {error}
-                </Text>
+                <Text style={styles.errorText}>{fieldErrors.general}</Text>
               </View>
             </View>
           )}
 
           <Text style={styles.label}>Nombre completo</Text>
-
-          <View style={[styles.inputWrapper, !!error && !passwordError && styles.inputWrapperError]}>
+          <View style={[styles.inputWrapper, !!fieldErrors.name && styles.inputWrapperError]}>
             <TextInput
               style={styles.input}
               value={name}
-              onChangeText={(text) => {
-                setName(text);
-                setError(null);
-              }}
+              onChangeText={(text) => { setName(text); clearFieldError('name'); }}
               keyboardType="default"
               autoCapitalize="none"
             />
           </View>
+          {fieldErrors.name && <Text style={styles.fieldErrorText}>{fieldErrors.name}</Text>}
 
           <Text style={styles.label}>Correo Electrónico</Text>
-          <View style={[styles.inputWrapper, !!error && !passwordError && styles.inputWrapperError]}>
+          <View style={[styles.inputWrapper, !!fieldErrors.email && styles.inputWrapperError]}>
             <TextInput
               style={styles.input}
               value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                setError(null)
-              }}
+              onChangeText={(text) => { setEmail(text); clearFieldError('email'); }}
               keyboardType="email-address"
               autoCapitalize="none"
             />
           </View>
+          {fieldErrors.email && <Text style={styles.fieldErrorText}>{fieldErrors.email}</Text>}
 
           <Text style={styles.label}>Contraseña</Text>
-          <View style={[styles.inputWrapper, (!!error || passwordError) && styles.inputWrapperError]}>
+          <View style={[styles.inputWrapper, !!fieldErrors.password && styles.inputWrapperError]}>
             <TextInput
-              style={styles.input}        
+              style={styles.input}
               value={password}
-              onChangeText={(texto) => {
-                setPassword(texto);
-                setError(null);
-                setPasswordError(false);
-              }}
+              onChangeText={(texto) => { setPassword(texto); clearFieldError('password'); clearFieldError('confirmPassword'); }}
               secureTextEntry={!showPasswd}
             />
-            <TouchableOpacity
-              onPress={() => setShowPasswd(!showPasswd)}
-              style={{ paddingRight: 12 }}
-            >
+            <TouchableOpacity onPress={() => setShowPasswd(!showPasswd)} style={{ paddingRight: 12 }}>
               <Ionicons name={showPasswd ? 'eye-off' : 'eye'} size={20} color="#888" />
             </TouchableOpacity>
           </View>
+          {fieldErrors.password && <Text style={styles.fieldErrorText}>{fieldErrors.password}</Text>}
 
           <Text style={styles.label}>Confirmar contraseña</Text>
-          <View style={[styles.inputWrapper, (!!error || passwordError) && styles.inputWrapperError]}>
+          <View style={[styles.inputWrapper, !!fieldErrors.confirmPassword && styles.inputWrapperError]}>
             <TextInput
               style={styles.input}
               value={confirmPassword}
-              onChangeText={(text) => {
-                setConfirmPassword(text);
-                setError(null);
-                setPasswordError(false);
-              }}
+              onChangeText={(text) => { setConfirmPassword(text); clearFieldError('confirmPassword'); }}
               secureTextEntry={true}
             />
           </View>
+          {fieldErrors.confirmPassword && <Text style={styles.fieldErrorText}>{fieldErrors.confirmPassword}</Text>}
 
 
           <TouchableOpacity
@@ -314,5 +331,12 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     flex: 1,
     flexWrap: 'wrap',
+  },
+  fieldErrorText: {
+    color: '#DC2626',
+    fontSize: 12,
+    marginTop: -10,
+    marginBottom: 10,
+    marginLeft: 4,
   },
 });

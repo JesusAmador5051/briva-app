@@ -9,13 +9,15 @@ import { syncScheduledActivities } from '../../hooks/syncScheduledActivities';
 
 export const useActividades = (selectedDate: Date) => {
     const [actividades, setActividades] = useState<Actividad[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(false);       // carga inicial (muestra spinner central)
+    const [refreshing, setRefreshing] = useState(false); // pull-to-refresh (spinner nativo del scroll)
     const [error, setError] = useState<string | null>(null);
     const schedulerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const { enableBlocking, disableBlocking } = useAppBlocker();
 
-    const fetchActividades = useCallback(async (silent = false) => {
-        if (!silent) setLoading(true);
+    const fetchActividades = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
+        if (mode === 'initial') setLoading(true);
+        if (mode === 'refresh') setRefreshing(true);
         setError(null);
         try {
             const inicioDia = new Date(selectedDate);
@@ -48,18 +50,19 @@ export const useActividades = (selectedDate: Date) => {
                 setError(err?.response?.data?.message ?? 'Error al cargar actividades');
             }
         } finally {
-            if (!silent) setLoading(false);
+            if (mode === 'initial') setLoading(false);
+            if (mode === 'refresh') setRefreshing(false);
         }
     }, [selectedDate]);
 
     useEffect(() => {
-        fetchActividades(false);
+        fetchActividades('initial');
     }, [fetchActividades]);
 
 
     useEffect(() => {
         const interval = setInterval(() => {
-            fetchActividades(true);
+            fetchActividades('silent');
         }, 30_000);
         return () => clearInterval(interval);
     }, [fetchActividades]);
@@ -130,8 +133,9 @@ export const useActividades = (selectedDate: Date) => {
     return {
         actividades,
         loading,
+        refreshing,
         error,
-        refetch: () => fetchActividades(false),
+        refetch: () => fetchActividades('refresh'),
         eliminarActividad,
         actualizarActividad,
     };

@@ -72,7 +72,7 @@ function Tabs({ navigation }: any) {
                     if (route.name === 'Progreso')
                         return <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={size} color={color} />;
                     if (route.name === 'Profile')
-                        return <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />;
+                        return <Ionicons name={focused ? 'settings' : 'settings-outline'} size={size} color={color} />;
                     return null;
                 },
             })}
@@ -99,7 +99,7 @@ function Tabs({ navigation }: any) {
             />
 
             <Tab.Screen name="Progreso" component={ProgresoScreen} options={{ tabBarLabel: 'Progreso' }} />
-            <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Perfil' }} />
+            <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: 'Configuración' }} />
         </Tab.Navigator>
     );
 }

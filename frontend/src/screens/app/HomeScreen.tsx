@@ -10,6 +10,7 @@ import { Actividad } from '../../types/actividades.types';
 import ActividadModal from './ActividadModal';
 import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
 import { getAtrasadas } from '../../api/actividades';
+import { completarSinVerificacionFn } from '../../api/verification.api';
 
 const DIAS_CORTO = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 const MESES = [
@@ -209,7 +210,7 @@ export default function HomeScreen({ navigation, route }: any) {
 
     const fechaLarga = `${capitalize(DIAS_LARGO[selectedDate.getDay()])} ${selectedDate.getDate()} de ${MESES[selectedDate.getMonth()]}`;
 
-    const { actividades, loading, error, refetch, eliminarActividad, actualizarActividad } = useActividades(selectedDate);
+    const { actividades, loading, refreshing, error, refetch, eliminarActividad, actualizarActividad } = useActividades(selectedDate);
 
 
     const handleToggleCard = (id: string) => {
@@ -331,7 +332,7 @@ export default function HomeScreen({ navigation, route }: any) {
                 style={{ flex: 1 }}
                 contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100, paddingTop: 16 }}
                 refreshControl={
-                    <RefreshControl refreshing={loading} onRefresh={refetch} tintColor="#1FA9A6" />
+                    <RefreshControl refreshing={refreshing} onRefresh={refetch} tintColor="#1FA9A6" />
                 }
                 showsVerticalScrollIndicator={false}
             >
@@ -384,28 +385,22 @@ export default function HomeScreen({ navigation, route }: any) {
                                 expanded={expandedId === act.id}
                                 onPress={() => handleToggleCard(act.id)}
                                 onLongPress={() => setModalActividad(act)}
-                                onCompletar={() => {
+                                onCompletar={async () => {
+                                    const tieneTimer = act.timerType === 'simple' || act.timerType === 'pomodoro';
+                                    const tieneVerificacion = act.verificationMethod !== 'none';
 
-                                    console.log('--- DATOS DE LA ACTIVIDAD ---');
-                                    console.log('Status actual:', act.status);
-                                    console.log('Tipo de Timer:', act.timerType);
-                                    console.log('Verificación:', act.verificationMethod);
-                                if (
-                                    act.status === 'in_progress' &&
-                                    (act.verificationMethod === 'photo' || act.verificationMethod === 'questions' || act.verificationMethod === 'both')
-                                ) {
-                                    navigation.navigate('VerificationSummary', { actividad: act });
-                                } else {
-                                    let nuevoStatus = act.status;
+                                    // in_progress + con verificacion -> flujo de verificacion
+                                    if (act.status === 'in_progress' && tieneVerificacion) {
+                                        navigation.navigate('VerificationSummary', { actividad: act });
+                                        return;
+                                    }
 
-                                    if (act.status === 'pending' || act.status === 'overdue') {
-            
-                                    if (act.timerType === 'pomodoro' || act.timerType === 'simple') {
-                                        
-                                        if (act.verificationMethod !== 'none') {
-                                            navigation.navigate('VerificationSummary', { 
-                                                actividad: act, 
-                                                autoStartTimer: true 
+                                    // pending/overdue + con timer -> navegar al timer
+                                    if ((act.status === 'pending' || act.status === 'overdue') && tieneTimer) {
+                                        if (tieneVerificacion) {
+                                            navigation.navigate('VerificationSummary', {
+                                                actividad: act,
+                                                autoStartTimer: true,
                                             });
                                         } else {
                                             navigation.navigate('Timer', { actividad: act });
@@ -413,18 +408,20 @@ export default function HomeScreen({ navigation, route }: any) {
                                         return;
                                     }
 
-                                    nuevoStatus = 'in_progress';
-
-                                    } else if (act.status === 'in_progress') {
-                                        nuevoStatus = 'completed';
+                                    // sin timer + sin verificacion -> completar directo
+                                    if (!tieneTimer && !tieneVerificacion) {
+                                        try {
+                                            await completarSinVerificacionFn(act.id);
+                                            actualizarActividad({ ...act, status: 'completed' });
+                                        } catch { /* si ya estaba completada, ignorar */ }
+                                        return;
                                     }
 
-                                    actualizarActividad({
-                                        ...act,
-                                        status: nuevoStatus
-                                    });
-                                }
-                            }}
+                                    // pending/overdue + sin timer + con verificacion -> pasar a in_progress
+                                    if (act.status === 'pending' || act.status === 'overdue') {
+                                        actualizarActividad({ ...act, status: 'in_progress' });
+                                    }
+                                }}
                             />
                         </View>
                     );
