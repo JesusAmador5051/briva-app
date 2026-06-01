@@ -121,17 +121,9 @@ export default function ProgresoScreen() {
                 <Text style={s.headerSub}>Tu progreso acumulado</Text>
             </View>
 
-            {loading ? (
-                <View style={s.centered}>
-                    <ActivityIndicator color="#1FA9A6" size="large" />
-                </View>
-            ) : !summary?.rewardsEnabled ? (
-                <View style={s.centered}>
-                    <Ionicons name="game-controller-outline" size={52} color="#ccc" />
-                    <Text style={s.emptyTitle}>Gamificación desactivada</Text>
-                    <Text style={s.emptySub}>Actívala desde tu Perfil para ganar XP</Text>
-                </View>
-            ) : (
+            {loading && <EstadoCargando />}
+            {!loading && !summary?.rewardsEnabled && <EstadoDesactivado />}
+            {!loading && summary?.rewardsEnabled && (
                 <ScrollView
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{ paddingBottom: 32, paddingHorizontal: 16 }}
@@ -213,57 +205,71 @@ export default function ProgresoScreen() {
                         </TouchableOpacity>
                     </View>
 
-                    {tab === 'historial' ? (
-                        <>
-                            {historial.length === 0 ? (
-                                <View style={s.centered}>
-                                    <Text style={s.emptySub}>Aún no hay actividades completadas</Text>
-                                </View>
-                            ) : (
-                                historial.map((item) => (
-                                    <HistorialCard key={item.activityId} item={item} />
-                                ))
-                            )}
-
-                            {historial.length < historialTotal && (
-                                <TouchableOpacity
-                                    style={s.verMasBtn}
-                                    onPress={cargarMas}
-                                    disabled={loadingMore}
-                                >
-                                    {loadingMore
-                                        ? <ActivityIndicator color="#1FA9A6" size="small" />
-                                        : <Text style={s.verMasText}>Ver más</Text>
-                                    }
-                                </TouchableOpacity>
-                            )}
-                        </>
-                    ) : (
-                        <>
-                            {historial
-                                .filter(item => {
-                                    const hace7dias = new Date();
-                                    hace7dias.setDate(hace7dias.getDate() - 7);
-                                    return new Date(item.completedAt) >= hace7dias;
-                                })
-                                .length === 0 ? (
-                                <View style={[s.centered, { marginTop: 24 }]}>
-                                    <Text style={s.emptySub}>Sin actividades esta semana</Text>
-                                </View>
-                            ) : (
-                                historial
-                                    .filter(item => {
-                                        const hace7dias = new Date();
-                                        hace7dias.setDate(hace7dias.getDate() - 7);
-                                        return new Date(item.completedAt) >= hace7dias;
-                                    })
-                                    .map(item => <HistorialCard key={item.activityId} item={item} />)
-                            )}
-                        </>
-                    )}
+                    {tab === 'historial'
+                        ? <TabHistorial historial={historial} historialTotal={historialTotal} loadingMore={loadingMore} cargarMas={cargarMas} />
+                        : <TabSemana historial={historial} />
+                    }
                 </ScrollView>
             )}
         </View>
+    );
+}
+
+// Sub-componentes 
+
+function EstadoCargando() {
+    return <View style={s.centered}><ActivityIndicator color="#1FA9A6" size="large" /></View>;
+}
+
+function EstadoDesactivado() {
+    return (
+        <View style={s.centered}>
+            <Ionicons name="game-controller-outline" size={52} color="#ccc" />
+            <Text style={s.emptyTitle}>Gamificación desactivada</Text>
+            <Text style={s.emptySub}>Actívala desde tu Perfil para ganar XP</Text>
+        </View>
+    );
+}
+
+function filtrarSemana(historial: HistorialEntry[]): HistorialEntry[] {
+    const hace7dias = new Date();
+    hace7dias.setDate(hace7dias.getDate() - 7);
+    return historial.filter(item => new Date(item.completedAt) >= hace7dias);
+}
+
+function TabHistorial({ historial, historialTotal, loadingMore, cargarMas }: {
+    historial: HistorialEntry[];
+    historialTotal: number;
+    loadingMore: boolean;
+    cargarMas: () => void;
+}) {
+    return (
+        <>
+            {historial.length === 0
+                ? <View style={s.centered}><Text style={s.emptySub}>Aún no hay actividades completadas</Text></View>
+                : historial.map(item => <HistorialCard key={item.activityId} item={item} />)
+            }
+            {historial.length < historialTotal && (
+                <TouchableOpacity style={s.verMasBtn} onPress={cargarMas} disabled={loadingMore}>
+                    {loadingMore
+                        ? <ActivityIndicator color="#1FA9A6" size="small" />
+                        : <Text style={s.verMasText}>Ver más</Text>
+                    }
+                </TouchableOpacity>
+            )}
+        </>
+    );
+}
+
+function TabSemana({ historial }: { historial: HistorialEntry[] }) {
+    const items = filtrarSemana(historial);
+    return (
+        <>
+            {items.length === 0
+                ? <View style={[s.centered, { marginTop: 24 }]}><Text style={s.emptySub}>Sin actividades esta semana</Text></View>
+                : items.map(item => <HistorialCard key={item.activityId} item={item} />)
+            }
+        </>
     );
 }
 

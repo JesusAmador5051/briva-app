@@ -63,6 +63,19 @@ interface ReprogramarModalProps {
     obtenerSugerencia: (id: string) => Promise<string | null>;
 }
 
+// Helpers de fecha/hora extraídos para reducir complejidad cognitiva del componente
+function aplicarFecha(base: Date, seleccionada: Date): Date {
+    const nueva = new Date(seleccionada);
+    nueva.setHours(base.getHours(), base.getMinutes(), 0, 0);
+    return nueva;
+}
+
+function aplicarHora(base: Date, seleccionada: Date): Date {
+    const nueva = new Date(base);
+    nueva.setHours(seleccionada.getHours(), seleccionada.getMinutes(), 0, 0);
+    return nueva;
+}
+
 function ReprogramarModal({ actividad, visible, onClose, onConfirm, obtenerSugerencia }: ReprogramarModalProps) {
     const [sugerida, setSugerida] = useState<Date | null>(null);
     const [manual, setManual] = useState<Date>(new Date());
@@ -85,18 +98,12 @@ function ReprogramarModal({ actividad, visible, onClose, onConfirm, obtenerSuger
 
     const handleCambioFecha = (_event: any, selectedDate?: Date) => {
         setMostrarFecha(false);
-        if (!selectedDate) return;
-        const nueva = new Date(selectedDate);
-        nueva.setHours(manual.getHours(), manual.getMinutes(), 0, 0);
-        setManual(nueva);
+        if (selectedDate) setManual(aplicarFecha(manual, selectedDate));
     };
 
     const handleCambioHora = (_event: any, selectedDate?: Date) => {
         setMostrarHora(false);
-        if (!selectedDate) return;
-        const nueva = new Date(manual);
-        nueva.setHours(selectedDate.getHours(), selectedDate.getMinutes(), 0, 0);
-        setManual(nueva);
+        if (selectedDate) setManual(aplicarHora(manual, selectedDate));
     };
 
     const handleConfirm = async () => {

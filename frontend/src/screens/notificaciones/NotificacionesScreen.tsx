@@ -62,20 +62,20 @@ import {
   
     const validarHora = (h: string) => HORA_RE.test(h);
   
-    const guardar = async () => {
+    const validarCampos = (): string | null => {
       const minutos = parseInt(anticipacion, 10);
-      if (isNaN(minutos) || minutos < 1 || minutos > 120) {
-        Alert.alert('Error', 'La anticipación debe estar entre 1 y 120 minutos');
-        return;
-      }
-  
-      if (silencioActivo) {
-        if (!validarHora(silenceStart) || !validarHora(silenceEnd)) {
-          Alert.alert('Error', 'Usa el formato HH:mm para el horario de silencio (ej. 22:00)');
-          return;
-        }
-      }
-  
+      if (isNaN(minutos) || minutos < 1 || minutos > 120)
+        return 'La anticipación debe estar entre 1 y 120 minutos';
+      if (silencioActivo && (!validarHora(silenceStart) || !validarHora(silenceEnd)))
+        return 'Usa el formato HH:mm para el horario de silencio (ej. 22:00)';
+      return null;
+    };
+
+    const guardar = async () => {
+      const errorMsg = validarCampos();
+      if (errorMsg) { Alert.alert('Error', errorMsg); return; }
+
+      const minutos = parseInt(anticipacion, 10);
       setSaving(true);
       try {
         const actualizado = await updateConfig({
