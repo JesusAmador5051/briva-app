@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTimer } from './useTimer';
 import { Actividad } from '../../types/actividades.types';
+import { completarSinVerificacionFn } from '../../api/verification.api';
 
 const FASE_LABEL: Record<string, string> = {
     work:        'Trabajando',
@@ -37,7 +38,18 @@ export default function TimerScreen({ navigation, route }: any) {
 
     const handleFinalizar = async () => {
         const ok = await finalizar();
-        if (ok) navigation.goBack();
+        if (!ok) return;
+
+        // Si la actividad no requiere verificación, la completamos directamente
+        if (actividad.verificationMethod === 'none') {
+            try {
+                await completarSinVerificacionFn(actividad.id);
+            } catch {
+                // Si ya estaba completada o falla, no bloqueamos la navegación
+            }
+        }
+
+        navigation.goBack();
     };
 
     return (

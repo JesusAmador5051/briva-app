@@ -125,13 +125,15 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
 
                                 const puedeEditar =
                                     esFuturo ||
-                                    (esHoy && actividad.status !== 'in_progress');
+                                    (esHoy && actividad.status === 'pending');
 
-                                const razonBloqueo = esPasado
-                                    ? 'Ya pasó'
+                                const razonBloqueo = actividad.status === 'completed'
+                                    ? 'Completada'
                                     : actividad.status === 'in_progress'
                                         ? 'En curso'
-                                        : '';
+                                        : actividad.status === 'overdue'
+                                            ? 'Atrasada'
+                                            : 'Ya pasó';
 
                                 return puedeEditar ? (
                                     <TouchableOpacity style={styles.btnEditar} onPress={() => { onClose(); onEditar(actividad); }}>

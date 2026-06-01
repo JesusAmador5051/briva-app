@@ -160,7 +160,7 @@ export default function ProfileScreen({ navigation }: any) {
         <>
             <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
                 <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-                    <Text style={styles.headerTitle}><Text style={{ color: '#0D1B3E' }}>Mi </Text><Text style={{ color: '#1FA9A6' }}>Perfil</Text></Text>
+                    <Text style={styles.headerTitle}><Text style={{ color: '#0D1B3E' }}>Mi </Text><Text style={{ color: '#1FA9A6' }}>Configuración</Text></Text>
                     <Text style={styles.headerSub}>Configuración y preferencias</Text>
                 </View>
                 <ScrollView
