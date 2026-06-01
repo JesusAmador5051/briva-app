@@ -40,14 +40,6 @@ export class TimerService {
       throw new NotFoundException('Actividad no encontrada');
     }
 
-    /*
-    if ((activity.timerType as string) === 'none') {
-      throw new BadRequestException(
-        'Esta actividad no tiene temporizador configurado',
-      );
-    }
-    */
-
     const existing = await this.timerRepo.findOne({
       where: [
         {

@@ -69,45 +69,53 @@ export class ConfigService {
     const user = await this.usersRepository.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
-    // Actualizar campos del usuario
     if (dto.routineMode !== undefined) user.routineMode = dto.routineMode;
     if (dto.rewardsEnabled !== undefined)
       user.rewardsEnabled = dto.rewardsEnabled;
     if (dto.timezone !== undefined) user.timezone = dto.timezone;
 
-    if (dto.pomodoroDefaults) {
-      const p = dto.pomodoroDefaults;
-      if (p.workMinutes !== undefined) user.pomodoroWorkMinutes = p.workMinutes;
-      if (p.shortBreakMinutes !== undefined)
-        user.pomodoroShortBreak = p.shortBreakMinutes;
-      if (p.longBreakMinutes !== undefined)
-        user.pomodoroLongBreak = p.longBreakMinutes;
-      if (p.cycles !== undefined) user.pomodoroCycles = p.cycles;
-    }
+    if (dto.pomodoroDefaults)
+      this.applyPomodoroDefaults(user, dto.pomodoroDefaults);
 
-    // Actualizar config de notificaciones si viene en el body
-    if (dto.notifications) {
-      const notifConfig = await this.findOrCreateNotificationConfig(userId);
-      const n = dto.notifications;
-
-      if (n.globalEnabled !== undefined)
-        notifConfig.globalEnabled = n.globalEnabled;
-      if (n.notifyUpcoming !== undefined)
-        notifConfig.notifyUpcoming = n.notifyUpcoming;
-      if (n.notifyOverdue !== undefined)
-        notifConfig.notifyOverdue = n.notifyOverdue;
-      if (n.anticipationMinutes !== undefined)
-        notifConfig.anticipationMinutes = n.anticipationMinutes;
-      if (n.silenceStart !== undefined)
-        notifConfig.silenceStart = n.silenceStart ?? null;
-      if (n.silenceEnd !== undefined)
-        notifConfig.silenceEnd = n.silenceEnd ?? null;
-
-      await this.notificationConfigRepository.save(notifConfig);
-    }
+    if (dto.notifications)
+      await this.applyNotificationConfig(userId, dto.notifications);
 
     await this.usersRepository.save(user);
     return this.getConfig(userId);
+  }
+
+  private applyPomodoroDefaults(
+    user: User,
+    p: NonNullable<UpdateConfigDto['pomodoroDefaults']>,
+  ) {
+    if (p.workMinutes !== undefined) user.pomodoroWorkMinutes = p.workMinutes;
+    if (p.shortBreakMinutes !== undefined)
+      user.pomodoroShortBreak = p.shortBreakMinutes;
+    if (p.longBreakMinutes !== undefined)
+      user.pomodoroLongBreak = p.longBreakMinutes;
+    if (p.cycles !== undefined) user.pomodoroCycles = p.cycles;
+  }
+
+  private async applyNotificationConfig(
+    userId: string,
+    n: NonNullable<UpdateConfigDto['notifications']>,
+  ) {
+    const notifConfig = await this.findOrCreateNotificationConfig(userId);
+
+    if (n.globalEnabled !== undefined)
+      notifConfig.globalEnabled = n.globalEnabled;
+    if (n.notifyUpcoming !== undefined)
+      notifConfig.notifyUpcoming = n.notifyUpcoming;
+    if (n.notifyOverdue !== undefined)
+      notifConfig.notifyOverdue = n.notifyOverdue;
+    if (n.anticipationMinutes !== undefined)
+      notifConfig.anticipationMinutes = n.anticipationMinutes;
+    if (n.silenceStart !== undefined)
+      notifConfig.silenceStart = n.silenceStart ?? null;
+    if (n.silenceEnd !== undefined)
+      notifConfig.silenceEnd = n.silenceEnd ?? null;
+
+    await this.notificationConfigRepository.save(notifConfig);
   }
 
   async getRoutineMode(userId: string) {
