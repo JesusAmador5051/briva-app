@@ -36,9 +36,5 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders (se regeneran con npx expo prebuild)
-/ios
-/android
-
 # dotenv environment variable files
 .env
