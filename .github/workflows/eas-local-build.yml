@@ -49,12 +49,6 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm ci
-        
-      - name: Create .env file
-        run: |
-          echo "API_URL=${{ secrets.API_URL }}" >> .env
-          echo "EXPO_PUBLIC_API_URL=${{ secrets.EXPO_PUBLIC_API_URL }}" >> .env
-          echo "EXPO_PUBLIC_GOOGLE_CLIENT_ID=${{ secrets.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}" >> .env
           
       - name: Install EAS CLI
         run: npm install -g eas-cli
@@ -63,6 +57,9 @@ jobs:
         run: eas build --platform android --local --profile ${{ inputs.profile }} --output ../briva-${{ inputs.profile }}.apk
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          API_URL: ${{ secrets.API_URL }}
+          EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}
 
       - name: Upload APK as artifact
         uses: actions/upload-artifact@v4
