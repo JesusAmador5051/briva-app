@@ -7,7 +7,7 @@ import { useConfigStore } from '../../store/configStore';
 import { logoutApi } from '../../api/auth';
 import { updateConfig, updateRoutineMode } from '../../api/config';
 import { RoutineMode, UpdateConfigDto } from '../../types/config.types';
-import { useAppBlocker } from '../../hooks/useAppBlocker';
+import PermisosBloqueoGuia from '../../components/PermisosBloqueoGuia';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session/providers/google';
 import {
@@ -31,12 +31,6 @@ export default function ProfileScreen({ navigation }: any) {
     const clearTokens = useAuthStore((state) => state.clearTokens);
     const config = useConfigStore((state) => state.config);
     const setConfig = useConfigStore((state) => state.setConfig);
-
-    const {
-        allPermissionsGranted,
-        openAccessibilitySettings,
-        openOverlaySettings,
-    } = useAppBlocker();
 
     const [saving, setSaving] = useState(false);
     const [pomWork, setPomWork] = useState(String(config?.pomodoroDefaults?.workMinutes ?? ''));
@@ -127,10 +121,10 @@ export default function ProfileScreen({ navigation }: any) {
 
     const guardarConfigLocal = async (datos: UpdateConfigDto) => {
         const configAnterior = config;
-    
+
         // cast para evitar el error de tipos
         if (config) setConfig({ ...config, ...datos } as typeof config);
-    
+
         try {
             const actualizada = await updateConfig(datos);
             setConfig(actualizada);
@@ -170,40 +164,7 @@ export default function ProfileScreen({ navigation }: any) {
                 >
 
                     <View style={styles.content}>
-                        {!allPermissionsGranted && (
-                            <>
-                                <View style={styles.permisoBanner}>
-                                    <Ionicons name="warning-outline" size={18} color="#C85E02" />
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.permisoBannerTitulo}>
-                                            Activa el bloqueo de apps
-                                        </Text>
-                                        <Text style={styles.permisoBannerDesc}>
-                                            Faltan permisos para que el bloqueo funcione
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                <View style={[styles.card, { marginBottom: 8 }]}>
-                                    <TouchableOpacity
-                                        style={[styles.navRow, styles.itemBorder]}
-                                        onPress={openAccessibilitySettings}
-                                    >
-                                        <Ionicons name="accessibility-outline" size={20} color="#1FA9A6" />
-                                        <Text style={styles.navRowText}>1. Activar Accesibilidad</Text>
-                                        <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={styles.navRow}
-                                        onPress={openOverlaySettings}
-                                    >
-                                        <Ionicons name="layers-outline" size={20} color="#1FA9A6" />
-                                        <Text style={styles.navRowText}>2. Mostrar encima de apps</Text>
-                                        <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                                    </TouchableOpacity>
-                                </View>
-                            </>
-                        )}
+                        <PermisosBloqueoGuia ocultarSiCompleto />
 
                         <Text style={styles.seccionTitulo}>Modo de rutina</Text>
                         <View style={styles.card}>
@@ -689,28 +650,5 @@ const styles = StyleSheet.create({
         color: '#1FA9A6',
         fontWeight: '700',
         fontSize: 15,
-    },
-
-    // ── Permisos bloqueador ──
-    permisoBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        backgroundColor: '#FEF9E7',
-        borderColor: '#F59E0B',
-        borderWidth: 1,
-        borderRadius: 12,
-        padding: 14,
-        marginBottom: 8,
-    },
-    permisoBannerTitulo: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#C85E02',
-    },
-    permisoBannerDesc: {
-        fontSize: 12,
-        color: '#C85E02',
-        marginTop: 2,
     },
 });

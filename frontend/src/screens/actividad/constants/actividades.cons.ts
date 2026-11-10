@@ -11,21 +11,33 @@ export const CATEGORIA_LABEL: Record<Actividad['category'], string> = {
     other: 'Otro',
 };
 
+// ── ESTADO: cápsulas suaves (fondo pastel + texto apagado) ───────────────────
 export const STATUS_CONFIG: Record<Actividad['status'], { label: string; color: string; bg: string }> = {
-    completed:         { label: 'Completada', color: '#16A34A', bg: '#DCFCE7' },
-    in_progress:       { label: 'En curso',   color: '#fff',    bg: '#1FA9A6' },
-    overdue:           { label: 'Atrasada',   color: '#DC2626', bg: '#FEE2E2' },
-    pending:           { label: 'Pendiente',  color: '#555',    bg: '#F3F4F6' },
-    overdue_postponed: { label: 'Pospuesta',  color: '#6B7280', bg: '#F3F4F6' },
+    completed:         { label: 'Completada', color: '#3F7D5B', bg: '#E8F5EE' },
+    in_progress:       { label: 'En curso',   color: '#5557C7', bg: '#EEF0FF' }, // indigo suave
+    overdue:           { label: 'Atrasada',   color: '#B4565A', bg: '#FCEDED' },
+    pending:           { label: 'Pendiente',  color: '#64748B', bg: '#F1F5F9' },
+    overdue_postponed: { label: 'Pospuesta',  color: '#A8742B', bg: '#FBF3E4' },
 };
 
+// ── PRIORIDAD: cápsula con escala de teal y banderitas (3 / 2 / 1) ───────────
+export const PRIORITY_PILL: Record<
+    Actividad['priority'],
+    { label: string; bg: string; fg: string; flags: number }
+> = {
+    high:   { label: 'Alta',  bg: '#0F766E', fg: '#FFFFFF', flags: 3 },
+    medium: { label: 'Media', bg: '#1FA9A6', fg: '#FFFFFF', flags: 2 },
+    low:    { label: 'Baja',  bg: '#7DD3CF', fg: '#FFFFFF', flags: 1 },
+};
+
+// Etiqueta + color de texto de la prioridad (modal de detalle, etc.)
 export const PRIORITY_CONFIG: Record<
     Actividad['priority'],
     { label: string; color: string }
 > = {
-    high:   { label: 'Alta',  color: '#EF4444' },
-    medium: { label: 'Media', color: '#F59E0B' },
-    low:    { label: 'Baja',  color: '#22C55E' },
+    high:   { label: 'Alta',  color: '#0F766E' },
+    medium: { label: 'Media', color: '#1FA9A6' },
+    low:    { label: 'Baja',  color: '#4BB5B0' },
 };
 
 export const VERIFICACION_LABEL: Record<Actividad['verificationMethod'], string> = {

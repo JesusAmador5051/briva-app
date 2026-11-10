@@ -20,7 +20,7 @@ import {
   VERIFICACIONES,
 } from "./constants/actividades.cons";
 import { Actividad } from "../../types/actividades.types";
-
+import ConfirmarBloqueoModal from "./ConfirmarBloqueoModal";
 interface ActividadFormScreenProps {
   navigation: any;
   // Modo edición: se pasa la actividad existente; modo creación: undefined
@@ -48,7 +48,7 @@ export default function ActividadFormScreen({
   const insets = useSafeAreaInsets();
   const [mostrarFecha, setMostrarFecha] = useState(false);
   const [mostrarHora, setMostrarHora] = useState(false);
-
+  const [mostrarConfirmBloqueo, setMostrarConfirmBloqueo] = useState(false);
   const {
     pasoActual,
     errors,
@@ -321,7 +321,7 @@ export default function ActividadFormScreen({
                           style={[
                             styles.chipInlineText,
                             categoria === c.value &&
-                              styles.chipInlineTextActivo,
+                            styles.chipInlineTextActivo,
                           ]}
                         >
                           {c.label}
@@ -586,7 +586,10 @@ export default function ActividadFormScreen({
                 </View>
                 <Switch
                   value={blockedApps}
-                  onValueChange={setBlockedApps}
+                  onValueChange={(v) => {
+                    if (v) setMostrarConfirmBloqueo(true);
+                    else setBlockedApps(false);
+                  }}
                   trackColor={{ false: "#ddd", true: "#1FA9A6" }}
                   thumbColor={blockedApps ? "#fff" : "#f4f3f4"}
                 />
@@ -633,6 +636,20 @@ export default function ActividadFormScreen({
           </View>
         </View>
       </ScrollView>
+      <ConfirmarBloqueoModal
+        visible={mostrarConfirmBloqueo}
+        inicio={fechaHora}
+        duracionMin={Number(duracion) || 0}
+        onCancelar={() => setMostrarConfirmBloqueo(false)}
+        onConfirmar={() => {
+          setBlockedApps(true);
+          setMostrarConfirmBloqueo(false);
+        }}
+        onConfigurarApps={() => {
+          setMostrarConfirmBloqueo(false);
+          navigation.navigate("BlockedApps");
+        }}
+      />
     </View>
   );
 }

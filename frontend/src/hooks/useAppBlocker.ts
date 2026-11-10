@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NativeModules, AppState } from 'react-native';
 
 import { useConfigStore } from '../store/configStore';
+import { esAppProtegida } from '../constants/appsProtegidas';
 
 const AppBlocker = NativeModules.AppBlocker;
 
@@ -25,17 +26,19 @@ export const useAppBlocker = () => {
         syncBlockedApps(packageNames);
     }, [blockedApps]);
 
-    const checkPermissions = async () => {
+    const checkPermissions = async (): Promise<{ accessibility: boolean; overlays: boolean } | null> => {
         try {
-            if (!AppBlocker) return;
+            if (!AppBlocker) return null;
             const [accessibility, overlays] = await Promise.all([
                 AppBlocker.isAccessibilityEnabled(),
                 AppBlocker.canDrawOverlays(),
             ]);
             setIsAccessibilityEnabled(accessibility);
             setCanDrawOverlays(overlays);
+            return { accessibility, overlays };
         } catch (e) {
             console.warn('Error verificando permisos:', e);
+            return null;
         } finally {
             setPermisosCargados(true);
         }
@@ -51,7 +54,9 @@ export const useAppBlocker = () => {
 
     const syncBlockedApps = async (packageNames: string[]) => {
         try {
-            await AppBlocker.setBlockedApps(packageNames);
+            // Nunca mandamos al nativo BRIVA ni la cámara, aunque ya estuvieran guardadas
+            const seguras = packageNames.filter((p) => !esAppProtegida(p));
+            await AppBlocker.setBlockedApps(seguras);
             return true;
         } catch (e) {
             console.warn('Error sincronizando apps:', e);
@@ -80,6 +85,7 @@ export const useAppBlocker = () => {
     return {
         isAccessibilityEnabled,
         canDrawOverlays,
+        permisosCargados,
         allPermissionsGranted,
         openAccessibilitySettings,
         openOverlaySettings,

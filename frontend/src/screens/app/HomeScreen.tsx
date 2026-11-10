@@ -9,6 +9,7 @@ import { useActividades } from './useActividades';
 import { Actividad } from '../../types/actividades.types';
 import ActividadModal from './ActividadModal';
 import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
+import PriorityPill from '../actividad/components/PriorityPill';
 import { getAtrasadas } from '../../api/actividades';
 import { completarSinVerificacionFn } from '../../api/verification.api';
 
@@ -48,50 +49,11 @@ const duracionLabel = (minutos: number): string => {
     return m === 0 ? `${h}h` : `${h}h ${m}min`;
 };
 
-const PRIORITY_CARD: Record<string, {
-    bg: string;
-    border: string;
-    title: string;
-    meta: string;
-    dot: string;
-    badgeBg: string;
-    badgeText: string;
-}> = {
-    high: {
-        bg: '#FFF5F5',
-        border: '#EF4444',
-        title: '#B91C1C',
-        meta: '#DC2626',
-        dot: '#EF4444',
-        badgeBg: '#FEE2E2',
-        badgeText: '#B91C1C',
-    },
-    medium: {
-        bg: '#FFFBEB',
-        border: '#F59E0B',
-        title: '#B45309',
-        meta: '#D97706',
-        dot: '#F59E0B',
-        badgeBg: '#FEF3C7',
-        badgeText: '#92400E',
-    },
-    low: {
-        bg: '#F0FDF4',
-        border: '#22C55E',
-        title: '#15803D',
-        meta: '#16A34A',
-        dot: '#22C55E',
-        badgeBg: '#DCFCE7',
-        badgeText: '#15803D',
-    },
-};
-
-function StatusBadge({ status, priority }: { status: Actividad['status']; priority: string }) {
+function StatusBadge({ status }: { status: Actividad['status'] }) {
     const cfg = STATUS_CONFIG[status];
-    const pal = PRIORITY_CARD[priority] ?? PRIORITY_CARD.low;
     return (
-        <View style={[styles.badge, { backgroundColor: pal.badgeBg }]}>
-            <Text style={[styles.badgeText, { color: pal.badgeText }]}>
+        <View style={[styles.badge, { backgroundColor: cfg?.bg ?? '#F1F5F9' }]}>
+            <Text style={[styles.badgeText, { color: cfg?.color ?? '#64748B' }]}>
                 {cfg?.label || 'No completada'}
             </Text>
         </View>
@@ -113,38 +75,34 @@ function ActividadCard({
     onCompletar: () => void;
 }) {
     const prio = PRIORITY_CONFIG[actividad.priority];
-    const pal = PRIORITY_CARD[actividad.priority] ?? PRIORITY_CARD.low;
 
     return (
         <TouchableOpacity
-            style={[
-                styles.card,
-                { backgroundColor: pal.bg, borderColor: pal.border },
-                expanded && styles.cardExpanded,
-            ]}
+            style={[styles.card, expanded && styles.cardExpanded]}
             onPress={onPress}
             onLongPress={onLongPress}
             activeOpacity={0.85}
         >
             <View style={styles.cardTop}>
-                <Text style={[styles.cardTitle, { color: pal.title }]} numberOfLines={expanded ? undefined : 1}>
+                <Text style={styles.cardTitle} numberOfLines={expanded ? undefined : 1}>
                     {actividad.title}
                 </Text>
-                <StatusBadge status={actividad.status} priority={actividad.priority} />
+                <StatusBadge status={actividad.status} />
             </View>
 
             <View style={styles.metaRow}>
-                <Text style={[styles.metaText, { color: pal.meta }]}>
+                <PriorityPill priority={actividad.priority} />
+                <Text style={styles.metaText}>
                     {duracionLabel(actividad.estimatedDuration)}
                 </Text>
-                <View style={[styles.dot, { backgroundColor: pal.dot }]} />
-                <Text style={[styles.metaText, { color: pal.meta }]}>
+                <View style={styles.dot} />
+                <Text style={styles.metaText}>
                     {CATEGORIA_LABEL[actividad.category]}
                 </Text>
                 {actividad.verificationMethod !== 'none' && (
                     <>
-                        <View style={[styles.dot, { backgroundColor: pal.dot }]} />
-                        <Text style={[styles.metaText, { color: pal.meta }]}>
+                        <View style={styles.dot} />
+                        <Text style={styles.metaText}>
                             {VERIFICACION_LABEL[actividad.verificationMethod]}
                         </Text>
                     </>
@@ -152,7 +110,7 @@ function ActividadCard({
             </View>
 
             {expanded && (
-                <View style={[styles.expandido, { borderTopColor: pal.border + '33' }]}>
+                <View style={styles.expandido}>
                     <View style={styles.expandidoFila}>
                         <View style={styles.expandidoCol}>
                             <Text style={styles.expandidoLabel}>Prioridad</Text>
@@ -163,16 +121,14 @@ function ActividadCard({
                         </View>
                         <View style={styles.expandidoCol}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                <Ionicons name="flag" size={12} color={pal.border} />
-                                <Text style={[styles.expandidoValor, { color: pal.title }]}>
-                                    {prio.label}
-                                </Text>
+                                <Ionicons name="flag" size={12} color={prio.color} />
+                                <Text style={styles.expandidoValor}>{prio.label}</Text>
                             </View>
                             <Text style={styles.expandidoValor}>
                                 {VERIFICACION_LABEL[actividad.verificationMethod]}
                             </Text>
                             {actividad.xpEarned > 0 && (
-                                <Text style={[styles.expandidoValor, { color: pal.title }]}>
+                                <Text style={[styles.expandidoValor, { color: '#0F766E' }]}>
                                     +{actividad.xpEarned} XP
                                 </Text>
                             )}
@@ -181,7 +137,7 @@ function ActividadCard({
 
                     {(actividad.status === 'pending' || actividad.status === 'in_progress' || actividad.status === 'overdue') && (
                         <TouchableOpacity
-                            style={[styles.btnCompletar, { backgroundColor: pal.border }]}
+                            style={styles.btnCompletar}
                             onPress={onCompletar}
                         >
                             <Text style={styles.btnCompletarText}>
@@ -579,8 +535,9 @@ const styles = StyleSheet.create({
 
     card: {
         borderRadius: 14,
-        borderWidth: 1.5,
-        borderColor: '#1FA9A6',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        backgroundColor: '#FFFFFF',
         padding: 14,
         marginBottom: 10,
         shadowColor: '#0D4F5C',
@@ -603,6 +560,7 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 15,
         fontWeight: '700',
+        color: '#0D1B3E',
     },
 
     badge: {
@@ -623,16 +581,19 @@ const styles = StyleSheet.create({
     },
     metaText: {
         fontSize: 12,
+        color: '#64748B',
     },
     dot: {
         width: 4,
         height: 4,
         borderRadius: 2,
+        backgroundColor: '#CBD5E1',
     },
 
     expandido: {
         marginTop: 12,
         borderTopWidth: 1,
+        borderTopColor: '#E2E8F0',
         paddingTop: 12,
         gap: 10,
     },
@@ -653,6 +614,7 @@ const styles = StyleSheet.create({
         color: '#333',
     },
     btnCompletar: {
+        backgroundColor: '#1FA9A6',
         borderRadius: 8,
         paddingVertical: 10,
         alignItems: 'center',

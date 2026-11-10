@@ -5,12 +5,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useState, useEffect } from 'react';
-
+import { useState, useEffect, useRef } from 'react';
+import { esAppProtegida } from '../../constants/appsProtegidas';
 import { useConfigStore } from '../../store/configStore';
 import { updateBlockedApps } from '../../api/config';
 import { AppPriorityLevel, BlockedAppItemDto } from '../../types/config.types';
 import { useAppBlocker } from '../../hooks/useAppBlocker';
+import PermisosBloqueoGuia from '../../components/PermisosBloqueoGuia';
 
 const InstalledApps = NativeModules.InstalledApps;
 //kotlin
@@ -36,48 +37,51 @@ export default function BlockedAppsScreen({ navigation }: any) {
 
     const {
         allPermissionsGranted,
-        openAccessibilitySettings,
-        openOverlaySettings,
         syncBlockedApps,
     } = useAppBlocker();
+
+    const scrollRef = useRef<ScrollView>(null);
 
     const [appsInstaladas, setAppsInstaladas] = useState<AppInstalada[]>([]);
     const [cargandoApps, setCargandoApps] = useState(true);
     const [prioridadActiva, setPrioridadActiva] = useState<AppPriorityLevel>('low');
 
     const [seleccionadas, setSeleccionadas] = useState<Map<string, AppPriorityLevel>>(
-        new Map(blockedApps.map((a) => [a.appPackage, a.priorityLevel]))
-    );//asignamos paquete y prioridad en un map y guardamos las apps
-    
+        new Map(
+            blockedApps
+                .filter((a) => !esAppProtegida(a.appPackage))
+                .map((a) => [a.appPackage, a.priorityLevel])
+        )
+    );
     const [saving, setSaving] = useState(false);
 
-   // Reemplaza el useEffect de carga
-useEffect(() => {
-    const timer = setTimeout(async () => {
-        try {
-            if (!InstalledApps) { setCargandoApps(false); return; }
-            const apps = await InstalledApps.getApps();
-            const lista = apps
-                .map((a: any) => ({
-                    appPackage: a.packageName,
-                    label: a.appName,
-                    icon: a.icon,
-                }))
-                .filter((a: any) =>
-                    !a.appPackage.startsWith('com.android.') &&
-                    !a.appPackage.startsWith('com.google.android.')
-                )
-                .sort((a: any, b: any) => a.label.localeCompare(b.label));
-            setAppsInstaladas(lista);
-        } catch {
-            setAppsInstaladas([]);
-        } finally {
-            setCargandoApps(false);
-        }
-    }, 50);
+    useEffect(() => {
+        const timer = setTimeout(async () => {
+            try {
+                if (!InstalledApps) { setCargandoApps(false); return; }
+                const apps = await InstalledApps.getApps();
+                const lista = apps
+                    .map((a: any) => ({
+                        appPackage: a.packageName,
+                        label: a.appName,
+                        icon: a.icon,
+                    }))
+                    .filter((a: any) =>
+                        !a.appPackage.startsWith('com.android.') &&
+                        !a.appPackage.startsWith('com.google.android.') &&
+                        !esAppProtegida(a.appPackage)
+                    )
+                    .sort((a: any, b: any) => a.label.localeCompare(b.label));
+                setAppsInstaladas(lista);
+            } catch {
+                setAppsInstaladas([]);
+            } finally {
+                setCargandoApps(false);
+            }
+        }, 50);
 
-    return () => clearTimeout(timer);
-}, []);
+        return () => clearTimeout(timer);
+    }, []);
 
     const toggleApp = (appPackage: string) => {
         setSeleccionadas((prev) => {
@@ -91,18 +95,15 @@ useEffect(() => {
         });
     };
 
-    const guardar = async () => {
+    const guardarConfirmado = async () => {
         setSaving(true);
         try {
             const apps: BlockedAppItemDto[] = Array.from(seleccionadas.entries()).map(
                 ([appPackage, priorityLevel]) => ({ appPackage, priorityLevel })
             );
-
             const actualizadas = await updateBlockedApps(apps);
             setBlockedApps(actualizadas);
-
-            const packageNames = Array.from(seleccionadas.keys());
-            await syncBlockedApps(packageNames);
+            await syncBlockedApps(Array.from(seleccionadas.keys()));
 
             Alert.alert('Listo', 'Apps bloqueadas actualizadas');
             navigation.goBack();
@@ -111,6 +112,25 @@ useEffect(() => {
         } finally {
             setSaving(false);
         }
+    };
+
+    const guardar = () => {
+        if (!allPermissionsGranted && seleccionadas.size > 0) {
+            Alert.alert(
+                'Faltan permisos',
+                'Puedes guardar tu lista, pero el bloqueo NO funcionará hasta que actives los permisos pendientes.',
+                [
+                    {
+                        text: 'Activar permisos',
+                        style: 'cancel',
+                        onPress: () => scrollRef.current?.scrollTo({ y: 0, animated: true }),
+                    },
+                    { text: 'Guardar de todos modos', onPress: guardarConfirmado },
+                ]
+            );
+            return;
+        }
+        guardarConfirmado();
     };
 
     return (
@@ -130,44 +150,12 @@ useEffect(() => {
             </View>
 
             <ScrollView
+                ref={scrollRef}
                 style={{ flex: 1 }}
                 contentContainerStyle={{ padding: 16, paddingBottom: safeInsets.bottom + 80 }}
                 showsVerticalScrollIndicator={false}
             >
-                {!allPermissionsGranted && (
-                    <View style={styles.permisoBanner}>
-                        <Ionicons name="warning-outline" size={18} color="#C85E02" />
-                        <View style={{ flex: 1 }}>
-                            <Text style={styles.permisoBannerTitulo}>
-                                Activa los permisos para bloquear apps
-                            </Text>
-                            <Text style={styles.permisoBannerDesc}>
-                                Sin estos permisos el bloqueo no funcionará
-                            </Text>
-                        </View>
-                    </View>
-                )}
-
-                {!allPermissionsGranted && (
-                    <View style={[styles.card, { marginBottom: 16 }]}>
-                        <TouchableOpacity
-                            style={[styles.permisoRow, styles.itemBorder]}
-                            onPress={openAccessibilitySettings}
-                        >
-                            <Ionicons name="accessibility-outline" size={20} color="#1FA9A6" />
-                            <Text style={styles.permisoRowText}>1. Activar Accesibilidad</Text>
-                            <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={styles.permisoRow}
-                            onPress={openOverlaySettings}
-                        >
-                            <Ionicons name="layers-outline" size={20} color="#1FA9A6" />
-                            <Text style={styles.permisoRowText}>2. Mostrar encima de apps</Text>
-                            <Ionicons name="chevron-forward" size={18} color="#aaa" />
-                        </TouchableOpacity>
-                    </View>
-                )}
+                <PermisosBloqueoGuia />
 
                 <View style={styles.prioridadRow}>
                     {PRIORIDADES.map((p) => (
@@ -332,18 +320,4 @@ const styles = StyleSheet.create({
     },
     btnGuardar: { backgroundColor: '#C85E02', borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
     btnGuardarText: { color: '#fff', fontWeight: '800', fontSize: 16 },
-
-    // Permisos
-    permisoBanner: {
-        flexDirection: 'row', alignItems: 'center', gap: 12,
-        backgroundColor: '#FEF9E7', borderColor: '#F59E0B',
-        borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 8,
-    },
-    permisoBannerTitulo: { fontSize: 14, fontWeight: '700', color: '#C85E02' },
-    permisoBannerDesc: { fontSize: 12, color: '#C85E02', marginTop: 2 },
-    permisoRow: {
-        flexDirection: 'row', alignItems: 'center',
-        padding: 16, gap: 12,
-    },
-    permisoRowText: { flex: 1, fontSize: 15, fontWeight: '600', color: '#333' },
 });

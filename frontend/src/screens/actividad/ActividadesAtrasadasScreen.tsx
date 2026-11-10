@@ -16,7 +16,8 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAtrasadas } from '../../screens/actividad/useAtrasadas';
 import { Actividad } from '../../types/actividades.types';
-import { CATEGORIA_LABEL, VERIFICACION_LABEL } from './constants/actividades.cons';
+import { CATEGORIA_LABEL, VERIFICACION_LABEL, STATUS_CONFIG } from './constants/actividades.cons';
+import PriorityPill from './components/PriorityPill';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const MESES = [
@@ -34,24 +35,6 @@ const duracionLabel = (minutos: number) => {
     const h = Math.floor(minutos / 60);
     const m = minutos % 60;
     return m === 0 ? `${h}h` : `${h}h ${m}min`;
-};
-
-const PRIORITY_CARD: Record<string, {
-    bg: string; border: string; title: string;
-    meta: string; dot: string; badgeBg: string; badgeText: string;
-}> = {
-    high: {
-        bg: '#FFF5F5', border: '#EF4444', title: '#B91C1C',
-        meta: '#DC2626', dot: '#EF4444', badgeBg: '#FEE2E2', badgeText: '#B91C1C',
-    },
-    medium: {
-        bg: '#FFFBEB', border: '#F59E0B', title: '#B45309',
-        meta: '#D97706', dot: '#F59E0B', badgeBg: '#FEF3C7', badgeText: '#92400E',
-    },
-    low: {
-        bg: '#F0FDF4', border: '#22C55E', title: '#15803D',
-        meta: '#16A34A', dot: '#22C55E', badgeBg: '#DCFCE7', badgeText: '#15803D',
-    },
 };
 
 // ─── Modal reprogramar ────────────────────────────────────────────────────────
@@ -231,44 +214,41 @@ interface TarjetaProps {
 
 function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onEditar }: TarjetaProps) {
     const pospuesta = actividad.status === 'overdue_postponed';
-    const pal = PRIORITY_CARD[actividad.priority] ?? PRIORITY_CARD.low;
+    const estado = STATUS_CONFIG[actividad.status];
 
     return (
-        <View style={[
-            tarjStyles.card,
-            { backgroundColor: pal.bg, borderColor: pal.border },
-            pospuesta && tarjStyles.cardPospuesta,
-        ]}>
-            {/* Top: título + badge estado */}
+        <View style={tarjStyles.card}>
+            {/* Top: título + cápsula de estado */}
             <View style={tarjStyles.cardTop}>
-                <Text style={[tarjStyles.titulo, { color: pal.title }]} numberOfLines={2}>
+                <Text style={tarjStyles.titulo} numberOfLines={2}>
                     {actividad.title}
                 </Text>
-                <View style={[tarjStyles.badge, { backgroundColor: pospuesta ? '#F3F4F6' : '#FEE2E2' }]}>
-                    <Text style={[tarjStyles.badgeText, { color: pospuesta ? '#6B7280' : '#DC2626' }]}>
-                        {pospuesta ? 'Pospuesta' : 'Atrasada'}
+                <View style={[tarjStyles.badge, { backgroundColor: estado.bg }]}>
+                    <Text style={[tarjStyles.badgeText, { color: estado.color }]}>
+                        {estado.label}
                     </Text>
                 </View>
             </View>
 
-            {/* Meta row: duración · categoría */}
+            {/* Meta row: prioridad · duración · categoría · fecha */}
             <View style={tarjStyles.metaRow}>
-                <Text style={[tarjStyles.metaText, { color: pal.meta }]}>
+                <PriorityPill priority={actividad.priority} />
+                <Text style={tarjStyles.metaText}>
                     {duracionLabel(actividad.estimatedDuration)}
                 </Text>
-                <View style={[tarjStyles.dot, { backgroundColor: pal.dot }]} />
-                <Text style={[tarjStyles.metaText, { color: pal.meta }]}>
+                <View style={tarjStyles.dot} />
+                <Text style={tarjStyles.metaText}>
                     {CATEGORIA_LABEL[actividad.category] ?? actividad.category}
                 </Text>
-                <View style={[tarjStyles.dot, { backgroundColor: pal.dot }]} />
-                <Ionicons name="time-outline" size={12} color={pal.meta} />
-                <Text style={[tarjStyles.metaText, { color: pal.meta }]}>
+                <View style={tarjStyles.dot} />
+                <Ionicons name="time-outline" size={12} color="#64748B" />
+                <Text style={tarjStyles.metaText}>
                     {formatFecha(actividad.startDatetime)}
                 </Text>
             </View>
 
             <View style={tarjStyles.accionesRow}>
-                <TouchableOpacity style={[tarjStyles.btnPrimary, { backgroundColor: pal.border }]} onPress={onReprogramar}>
+                <TouchableOpacity style={tarjStyles.btnPrimary} onPress={onReprogramar}>
                     <Ionicons name="calendar-outline" size={13} color="#fff" />
                     <Text style={tarjStyles.btnPrimaryText}>Reprogramar</Text>
                 </TouchableOpacity>
@@ -460,8 +440,10 @@ const s = StyleSheet.create({
 
 const tarjStyles = StyleSheet.create({
     card: {
+        backgroundColor: '#FFFFFF',
+        borderColor: '#E2E8F0',
         borderRadius: 14,
-        borderWidth: 1.5,
+        borderWidth: 1,
         padding: 14,
         marginBottom: 0,
         shadowColor: '#0D4F5C',
@@ -481,6 +463,7 @@ const tarjStyles = StyleSheet.create({
         flex: 1,
         fontSize: 15,
         fontWeight: '700',
+        color: '#0D1B3E',
     },
     badge: {
         borderRadius: 10,
@@ -495,10 +478,11 @@ const tarjStyles = StyleSheet.create({
         gap: 4,
         marginBottom: 12,
     },
-    metaText: { fontSize: 12 },
-    dot: { width: 4, height: 4, borderRadius: 2 },
+    metaText: { fontSize: 12, color: '#64748B' },
+    dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1' },
     accionesRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     btnPrimary: {
+        backgroundColor: '#1FA9A6',
         flexDirection: 'row', alignItems: 'center', gap: 4,
         borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7,
     },
