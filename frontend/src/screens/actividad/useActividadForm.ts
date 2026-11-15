@@ -61,7 +61,8 @@ export function useActividadForm(actividadInicial?: Actividad) {
         }
 
         if (paso === 2) {
-            if (!duracion.trim() || isNaN(Number(duracion)) || Number(duracion) <= 0) {
+            const minutos = Number(duracion);
+            if (!Number.isInteger(minutos) || minutos < 1 || minutos > 1440) {
                 erroresNuevos.duracion = true;
             }
         }
@@ -71,17 +72,22 @@ export function useActividadForm(actividadInicial?: Actividad) {
     };
 
     const handleSiguiente = () => {
-        if (!validarPaso(pasoActual)) return;
+        if (pasoActual >= 3 || !validarPaso(pasoActual)) return;
         setPasoActual(pasoActual + 1);
     };
 
     const handleAtras = () => {
         setErrors({});
-        setPasoActual(pasoActual - 1);
+        setPasoActual(Math.max(1, pasoActual - 1));
     };
 
     const handleGuardar = async (): Promise<Actividad | false> => {
-        if (!validarPaso(pasoActual)) return false;
+        for (const paso of [1, 2, 3]) {
+            if (!validarPaso(paso)) {
+                setPasoActual(paso);
+                return false;
+            }
+        }
 
         const payload = {
             title: titulo.trim(),

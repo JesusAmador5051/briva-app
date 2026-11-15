@@ -1,7 +1,7 @@
 import {
     View, Text, StyleSheet, ScrollView,
     TouchableOpacity, Switch, Alert, ActivityIndicator, Image,
-    NativeModules,
+    NativeModules, TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,9 @@ interface AppInstalada {
     icon: string;
 }
 
+const normalizarBusqueda = (valor: string) =>
+    valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export default function BlockedAppsScreen({ navigation }: any) {
 
     const blockedApps = useConfigStore((state) => state.blockedApps);
@@ -45,6 +48,11 @@ export default function BlockedAppsScreen({ navigation }: any) {
     const [appsInstaladas, setAppsInstaladas] = useState<AppInstalada[]>([]);
     const [cargandoApps, setCargandoApps] = useState(true);
     const [prioridadActiva, setPrioridadActiva] = useState<AppPriorityLevel>('low');
+    const [busqueda, setBusqueda] = useState('');
+    const termino = normalizarBusqueda(busqueda.trim());
+    const appsVisibles = termino
+        ? appsInstaladas.filter(app => normalizarBusqueda(app.label).includes(termino))
+        : appsInstaladas;
 
     const [seleccionadas, setSeleccionadas] = useState<Map<string, AppPriorityLevel>>(
         new Map(
@@ -154,6 +162,7 @@ export default function BlockedAppsScreen({ navigation }: any) {
                 style={{ flex: 1 }}
                 contentContainerStyle={{ padding: 16, paddingBottom: safeInsets.bottom + 80 }}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
             >
                 <PermisosBloqueoGuia />
 
@@ -191,14 +200,41 @@ export default function BlockedAppsScreen({ navigation }: any) {
                     Apps para prioridad {PRIORIDADES.find((p) => p.value === prioridadActiva)?.label.toLowerCase()}
                 </Text>
 
+                {!cargandoApps && appsInstaladas.length > 0 && (
+                    <View style={styles.buscador}>
+                        <Ionicons name="search-outline" size={20} color="#0F766E" />
+                        <TextInput
+                            style={styles.buscadorInput}
+                            accessibilityLabel="Buscar apps"
+                            placeholder="Buscar apps por nombre"
+                            placeholderTextColor="#64748B"
+                            value={busqueda}
+                            onChangeText={setBusqueda}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            returnKeyType="search"
+                        />
+                        {!!busqueda && (
+                            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Borrar búsqueda"
+                                hitSlop={8} onPress={() => setBusqueda('')}>
+                                <Ionicons name="close-circle" size={20} color="#64748B" />
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                )}
+
                 {cargandoApps ? (
                     <View style={styles.loadingBox}>
                         <ActivityIndicator size="large" color="#1FA9A6" />
                         <Text style={styles.loadingText}>Cargando apps instaladas...</Text>
                     </View>
+                ) : appsVisibles.length === 0 ? (
+                    <Text style={styles.sinResultados}>
+                        {termino ? 'No encontramos apps con ese nombre.' : 'No hay apps disponibles para bloquear.'}
+                    </Text>
                 ) : (
                     <View style={styles.card}>
-                        {appsInstaladas.map((app, index) => {
+                        {appsVisibles.map((app, index) => {
                             const bloqueada = seleccionadas.has(app.appPackage);
                             const prioridadApp = seleccionadas.get(app.appPackage);
                             const esDiferentePrioridad = bloqueada && prioridadApp !== prioridadActiva;
@@ -208,7 +244,7 @@ export default function BlockedAppsScreen({ navigation }: any) {
                                     key={app.appPackage}
                                     style={[
                                         styles.appItem,
-                                        index < appsInstaladas.length - 1 && styles.itemBorder,
+                                        index < appsVisibles.length - 1 && styles.itemBorder,
                                         esDiferentePrioridad && styles.appItemOtraPrioridad,
                                     ]}
                                 >
@@ -265,6 +301,9 @@ export default function BlockedAppsScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+    buscador: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: '#B2E8E6', backgroundColor: '#fff' },
+    buscadorInput: { flex: 1, minHeight: 44, color: '#0D1B3E', fontSize: 15 },
+    sinResultados: { color: '#475569', textAlign: 'center', padding: 16 },
     header: {
         backgroundColor: '#fff',
         paddingHorizontal: 20,

@@ -8,7 +8,7 @@ export default function CrearActividadScreen({ navigation }: any) {
       headerCaption="Completa los campos obligatorios"
       labelGuardar="Agregar"
       iconoGuardar="arrow-forward"
-      onGuardadoExitoso={(_resultado, nav) => nav.goBack()}
+      onGuardadoExitoso={(_resultado, nav) => nav.navigate("Tabs", { screen: "Home" })}
     />
   );
 }

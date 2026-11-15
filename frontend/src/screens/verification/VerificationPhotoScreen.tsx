@@ -16,6 +16,9 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { evaluatePhotoFn } from '../../api/verification.api';
+import ActividadCompletadaModal from '../../components/ActividadCompletadaModal';
+import type { XpBreakdown } from '../../api/gamificacion';
+import { confirmarCancelarVerificacion } from './confirmarCancelarVerificacion';
 import { guardarCapturaPendiente, type Captura } from './capturaPendiente';
 
 const MOTIVO_POR_DEFECTO =
@@ -36,6 +39,8 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
     const [camaraLista, setCamaraLista] = useState(false);
     const capturando = useRef(false);
     const actividad = route?.params?.actividad;
+    const cancelarVerificacion = () => confirmarCancelarVerificacion(() =>
+        navigation.navigate('Tabs', { screen: 'Home' }));
     const { width: anchoPantalla } = useWindowDimensions();
 
     const [fotoUri, setFotoUri] = useState<string | null>(null);
@@ -45,6 +50,7 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
     const arrastre = useRef({ x: 0, y: 0, pageX: 0, pageY: 0 });
     const [procesando, setProcesando] = useState(false);
     const [evaluating, setEvaluating] = useState(false);
+    const [resultadoCompletado, setResultadoCompletado] = useState<XpBreakdown | null>();
 
     const prepararRecorte = (foto: Captura) => {
         if (foto.width < 2 || foto.height < 2 || !foto.width || !foto.height) {
@@ -278,11 +284,7 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                         }]
                     );
                 } else {
-                    Alert.alert(
-                        '¡Verificación Exitosa! 📸✨',
-                        'La IA analizó tu foto y confirmó la evidencia.',
-                        [{ text: 'Excelente', onPress: () => navigation.navigate('Tabs', { screen: 'Home' }) }]
-                    );
+                    setResultadoCompletado(result.xpBreakdown ?? null);
                 }
             } else {
                 // Rechazada: conservamos la foto y mostramos el motivo en pantalla.
@@ -311,12 +313,16 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
 
     return (
         <View style={{ flex: 1, backgroundColor: '#FFFF' }}>
+            <ActividadCompletadaModal resultado={resultadoCompletado} onContinuar={() => {
+                setResultadoCompletado(undefined);
+                navigation.navigate('Tabs', { screen: 'Home' });
+            }} />
             <View style={{ height: insets.top, backgroundColor: '#FFFF' }} />
 
             <View style={styles.headerCard}>
                 <View style={styles.topRow}>
                     <TouchableOpacity
-                        onPress={() => navigation?.goBack()}
+                        onPress={cancelarVerificacion}
                         style={styles.backBtn}
                     disabled={evaluating || procesando}
                     >
@@ -416,7 +422,7 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                     <View style={styles.botones}>
                         <TouchableOpacity
                             style={styles.btnSecundario}
-                            onPress={() => navigation?.goBack()}
+                            onPress={cancelarVerificacion}
                             disabled={evaluating || procesando}
                         >
                             <Text style={styles.btnSecundarioText}>Cancelar</Text>

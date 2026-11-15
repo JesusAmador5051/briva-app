@@ -143,10 +143,19 @@ export class TimerService {
       throw new BadRequestException('El temporizador no está pausado');
     }
 
+    const now = new Date();
+    const phaseStartedAt = session.phaseStartedAt && session.pausedAt
+      ? new Date(
+          session.phaseStartedAt.getTime() +
+            Math.max(0, now.getTime() - session.pausedAt.getTime()),
+        )
+      : session.phaseStartedAt;
+
     await this.timerRepo.update(sessionId, {
       status: TimerStatus.RUNNING,
-      startedAt: new Date(), // resetear punto de inicio para el nuevo tramo
+      startedAt: now,
       pausedAt: null,
+      phaseStartedAt,
     });
 
     return this.timerRepo.findOneOrFail({ where: { id: sessionId } });

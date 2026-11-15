@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Switch, TextInput, Alert, Modal, Image, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Pressable, TextInput, Alert, Modal, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
@@ -9,7 +9,6 @@ import { updateConfig, updateRoutineMode } from '../../api/config';
 import { RoutineMode, UpdateConfigDto } from '../../types/config.types';
 import PermisosBloqueoGuia from '../../components/PermisosBloqueoGuia';
 import Collapsible from '../actividad/components/Collapsible';
-import InfoTooltip from '../actividad/components/infotooltip';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session/providers/google';
 import {
@@ -35,6 +34,8 @@ export default function ProfileScreen({ navigation }: any) {
     const setConfig = useConfigStore((state) => state.setConfig);
 
     const [saving, setSaving] = useState(false);
+    const [guardandoRecompensas, setGuardandoRecompensas] = useState(false);
+    const [confirmarDesactivacion, setConfirmarDesactivacion] = useState(false);
     const [pomWork, setPomWork] = useState(String(config?.pomodoroDefaults?.workMinutes ?? ''));
     const [pomShort, setPomShort] = useState(String(config?.pomodoroDefaults?.shortBreakMinutes ?? ''));
     const [pomLong, setPomLong] = useState(String(config?.pomodoroDefaults?.longBreakMinutes ?? ''));
@@ -136,6 +137,16 @@ export default function ProfileScreen({ navigation }: any) {
         }
     };
 
+    const cambiarRecompensas = async (rewardsEnabled: boolean) => {
+        setConfirmarDesactivacion(false);
+        setGuardandoRecompensas(true);
+        try {
+            await guardarConfigLocal({ rewardsEnabled });
+        } finally {
+            setGuardandoRecompensas(false);
+        }
+    };
+
     const guardarPomodoro = async () => {
         if (!pomWork || !pomShort || !pomLong || !pomCycles) {
             Alert.alert('Error', 'Completa todos los campos del pomodoro');
@@ -161,6 +172,7 @@ export default function ProfileScreen({ navigation }: any) {
                 </View>
                 <ScrollView
                     style={{ flex: 1 }}
+                    keyboardShouldPersistTaps="handled"
                     contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
                     showsVerticalScrollIndicator={false}
                 >
@@ -168,13 +180,14 @@ export default function ProfileScreen({ navigation }: any) {
                     <View style={styles.content}>
                         <PermisosBloqueoGuia ocultarSiCompleto />
 
-                        <View style={styles.seccionRow}>
-                            <Text style={[styles.seccionTitulo, { marginTop: 0, marginBottom: 0 }]}>Modo de rutina</Text>
-                            <InfoTooltip
-                                titulo="Modo de rutina"
-                                descripcion="Flexible: sin restricciones estrictas. Normal: balance entre flexibilidad y disciplina. Estricto: foto y preguntas en todas las actividades y esperas más tiempo si omites la verificación."
-                            />
-                        </View>
+                        <Collapsible
+                            titulo="Modo de rutina"
+                            resumen={MODOS_RUTINA.find(modo => modo.value === config?.routineMode)?.label}
+                            info={{
+                                titulo: 'Modo de rutina',
+                                descripcion: 'Flexible aplica menos restricciones. Normal combina flexibilidad y disciplina. Estricto pide foto y preguntas y aumenta la espera si omites la verificación.',
+                            }}
+                        >
                         <View style={styles.card}>
                             {MODOS_RUTINA.map((modo, index) => (
                                 <TouchableOpacity
@@ -199,6 +212,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             ))}
                         </View>
+                        </Collapsible>
 
                         <Text style={styles.seccionTitulo}>Gamificación</Text>
                         <View style={styles.card}>
@@ -207,14 +221,37 @@ export default function ProfileScreen({ navigation }: any) {
                                     <Text style={styles.switchLabel}>Recompensas y XP</Text>
                                     <Text style={styles.itemDesc}>Gana puntos al completar actividades</Text>
                                 </View>
-                                <Switch
-                                    value={config?.rewardsEnabled ?? false}
-                                    onValueChange={(value) => { guardarConfigLocal({ rewardsEnabled: value }); }}
-                                    trackColor={{ false: '#ddd', true: '#1FA9A6' }}
-                                    thumbColor={config?.rewardsEnabled ? '#fff' : '#f4f3f4'}
-                                    disabled={saving}
-                                />
+                                <Pressable
+                                    accessibilityRole="switch"
+                                    accessibilityLabel="Recompensas y XP"
+                                    accessibilityState={{ checked: config?.rewardsEnabled ?? false, disabled: saving || guardandoRecompensas || !config }}
+                                    onPress={() => config?.rewardsEnabled
+                                        ? setConfirmarDesactivacion(true)
+                                        : void cambiarRecompensas(true)}
+                                    disabled={saving || guardandoRecompensas || !config}
+                                    style={styles.recompensasControl}
+                                >
+                                    <View style={[styles.recompensasPista, config?.rewardsEnabled && styles.recompensasPistaActiva]}>
+                                        <View style={styles.recompensasPerilla} />
+                                    </View>
+                                </Pressable>
                             </View>
+                            {confirmarDesactivacion && config?.rewardsEnabled && (
+                                <View style={styles.recompensasConfirmacion}>
+                                    <Text style={styles.switchLabel}>¿Desactivar recompensas y XP?</Text>
+                                    <Text style={styles.itemDesc}>Tu XP acumulado se conserva. Tus actividades dejarán de sumar XP mientras estén desactivadas.</Text>
+                                    <View style={styles.recompensasAcciones}>
+                                        <Pressable accessibilityRole="button" onPress={() => setConfirmarDesactivacion(false)}
+                                            style={styles.recompensasBoton}>
+                                            <Text style={styles.recompensasCancelar}>Cancelar</Text>
+                                        </Pressable>
+                                        <Pressable accessibilityRole="button" disabled={guardandoRecompensas}
+                                            onPress={() => void cambiarRecompensas(false)} style={styles.recompensasBoton}>
+                                            <Text style={styles.recompensasDesactivar}>Desactivar</Text>
+                                        </Pressable>
+                                    </View>
+                                </View>
+                            )}
                         </View>
 
                         <Text style={styles.seccionTitulo}>Bloqueo de apps</Text>
@@ -422,13 +459,6 @@ const styles = StyleSheet.create({
         marginTop: 20,
         marginBottom: 8,
     },
-    seccionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        marginTop: 20,
-        marginBottom: 8,
-    },
     card: {
         backgroundColor: '#fff',
         borderRadius: 14,
@@ -464,6 +494,15 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#999',
     },
+    recompensasControl: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    recompensasConfirmacion: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#CBD5E1', padding: 12, gap: 6 },
+    recompensasAcciones: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+    recompensasBoton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+    recompensasCancelar: { color: '#0F766E', fontWeight: '700' },
+    recompensasDesactivar: { color: '#B91C1C', fontWeight: '700' },
+    recompensasPista: { width: 40, height: 24, borderRadius: 12, padding: 3, justifyContent: 'center', backgroundColor: '#CBD5E1' },
+    recompensasPistaActiva: { backgroundColor: '#1FA9A6', alignItems: 'flex-end' },
+    recompensasPerilla: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
     switchRow: {
         flexDirection: 'row',
         alignItems: 'center',

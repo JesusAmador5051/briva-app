@@ -1,3 +1,4 @@
+import { getNivel } from './niveles';
 import {
     View,
     Text,
@@ -7,7 +8,7 @@ import {
     ActivityIndicator,
     RefreshControl,
 } from 'react-native';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,22 +17,10 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { getGamificacionSummary, getHistorial, GamificacionSummary, HistorialEntry } from '../../api/gamificacion';
 import InfoTooltip from '../actividad/components/infotooltip';
+import Collapsible from '../actividad/components/Collapsible';
+import ProgresoPeriodo from './ProgresoPeriodo';
 
 const DIAS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'HOY'];
-
-const getNivel = (xp: number) => {
-    const niveles = [
-        { nivel: 1, min: 0, max: 500 },
-        { nivel: 2, min: 500, max: 1000 },
-        { nivel: 3, min: 1000, max: 2000 },
-        { nivel: 4, min: 2000, max: 3500 },
-        { nivel: 5, min: 3500, max: 5000 },
-        { nivel: 6, min: 5000, max: 8000 },
-        { nivel: 7, min: 8000, max: 12000 },
-    ];
-    const found = niveles.find(n => xp >= n.min && xp < n.max) ?? niveles[niveles.length - 1];
-    return found;
-};
 
 // Textos en lenguaje natural para el panel
 const textoRacha = (dias: number) => (dias === 1 ? 'día seguido' : 'días seguidos');
@@ -59,9 +48,9 @@ const formatFecha = (iso: string) => {
     return `${d.getDate()}/${d.getMonth() + 1} · ${hora}`;
 };
 
-type TabType = 'historial' | 'semana';
+type TabType = 'historial' | 'periodo';
 
-export default function ProgresoScreen() {
+export default function ProgresoScreen({ navigation }: { navigation: { navigate: (screen: 'Profile') => void } }) {
     const insets = useSafeAreaInsets();
 
     const [summary, setSummary] = useState<GamificacionSummary | null>(null);
@@ -72,6 +61,7 @@ export default function ProgresoScreen() {
     const [loadingMore, setLoadingMore] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [tab, setTab] = useState<TabType>('historial');
+    const [revision, setRevision] = useState(0);
 
     
     const [error, setError] = useState(false);
@@ -88,6 +78,7 @@ export default function ProgresoScreen() {
             setHistorial(hist.data);
             setHistorialTotal(hist.total);
             setPage(1);
+            setRevision(valor => valor + 1);
         } catch {
             setError(true);   // ahora sí sabemos que falló
         } finally {
@@ -133,7 +124,9 @@ export default function ProgresoScreen() {
 
             {loading && <EstadoCargando />}
             {!loading && error && !summary && <EstadoError onReintentar={() => cargarDatos()} />}
-            {!loading && summary && !summary.rewardsEnabled && <EstadoDesactivado />}
+            {!loading && summary && !summary.rewardsEnabled && (
+                <EstadoDesactivado onAbrirConfiguracion={() => navigation.navigate('Profile')} />
+            )}
             {!loading && summary?.rewardsEnabled && (
                 <ScrollView
                     showsVerticalScrollIndicator={false}
@@ -161,7 +154,7 @@ export default function ProgresoScreen() {
                                 <Text style={[s.statCardLabel, { marginBottom: 0 }]}>Puntos de experiencia</Text>
                                 <InfoTooltip
                                     titulo="Puntos de experiencia (XP)"
-                                    descripcion="Son los puntos que ganas al completar actividades. Puedes sumar más si las verificas con foto, respondes las preguntas o usas Pomodoro."
+                                    descripcion="Ganas 50 XP al aprobar la verificación, 10 XP por cada respuesta correcta y 20 XP si registraste tiempo con Pomodoro."
                                     size={16}
                                 />
                             </View>
@@ -172,7 +165,7 @@ export default function ProgresoScreen() {
                                 <Text style={[s.statCardLabel, { color: '#C85E02', marginBottom: 0 }]}>Racha actual</Text>
                                 <InfoTooltip
                                     titulo="Racha"
-                                    descripcion="Los días seguidos en los que has cumplido con tus actividades. Si te atrasas, la racha puede reiniciarse."
+                                    descripcion="Cuenta los días consecutivos en los que ganas XP. Si pasa un día sin ganar XP, la próxima actividad que te dé puntos inicia una racha nueva."
                                     color="#C85E02"
                                     size={16}
                                 />
@@ -200,7 +193,7 @@ export default function ProgresoScreen() {
                         </View>
                     )}
 
-                    <Text style={s.seccionTitulo}>Racha de esta semana</Text>
+                    <Collapsible titulo="Racha de esta semana">
                     <View style={s.rachaRow}>
                         {DIAS.map((dia, i) => {
                             const activo = rachasSemana[i];
@@ -227,6 +220,7 @@ export default function ProgresoScreen() {
                         })}
                     </View>
 
+                    </Collapsible>
                     <View style={s.tabsRow}>
                         <TouchableOpacity
                             style={[s.tabBtn, tab === 'historial' && s.tabBtnActivo]}
@@ -237,18 +231,18 @@ export default function ProgresoScreen() {
                             </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                            style={[s.tabBtn, tab === 'semana' && s.tabBtnActivo]}
-                            onPress={() => setTab('semana')}
+                            style={[s.tabBtn, tab === 'periodo' && s.tabBtnActivo]}
+                            onPress={() => setTab('periodo')}
                         >
-                            <Text style={[s.tabText, tab === 'semana' && s.tabTextActivo]}>
-                                Esta semana
+                            <Text style={[s.tabText, tab === 'periodo' && s.tabTextActivo]}>
+                                Por periodo
                             </Text>
                         </TouchableOpacity>
                     </View>
 
                     {tab === 'historial'
                         ? <TabHistorial historial={historial} historialTotal={historialTotal} loadingMore={loadingMore} cargarMas={cargarMas} />
-                        : <TabSemana historial={historial} />
+                        : <ProgresoPeriodo revision={revision} />
                     }
                 </ScrollView>
             )}
@@ -280,20 +274,17 @@ function EstadoError({ onReintentar }: { onReintentar: () => void }) {
     );
 }
 
-function EstadoDesactivado() {
+function EstadoDesactivado({ onAbrirConfiguracion }: { onAbrirConfiguracion: () => void }) {
     return (
         <View style={s.centered}>
             <Ionicons name="game-controller-outline" size={52} color="#ccc" />
             <Text style={s.emptyTitle}>Gamificación desactivada</Text>
-            <Text style={s.emptySub}>Actívala desde tu Perfil para ganar XP</Text>
+            <Text style={s.emptySub}>Activa Recompensas y XP para ganar puntos al completar actividades.</Text>
+            <TouchableOpacity accessibilityRole="button" style={s.retryBtn} onPress={onAbrirConfiguracion}>
+                <Text style={s.retryText}>Ir a Configuración</Text>
+            </TouchableOpacity>
         </View>
     );
-}
-
-function filtrarSemana(historial: HistorialEntry[]): HistorialEntry[] {
-    const hace7dias = new Date();
-    hace7dias.setDate(hace7dias.getDate() - 7);
-    return historial.filter(item => new Date(item.completedAt) >= hace7dias);
 }
 
 function TabHistorial({ historial, historialTotal, loadingMore, cargarMas }: {
@@ -324,28 +315,12 @@ function TabHistorial({ historial, historialTotal, loadingMore, cargarMas }: {
     );
 }
 
-function TabSemana({ historial }: { historial: HistorialEntry[] }) {
-    const items = filtrarSemana(historial);
-    return (
-        <>
-            {items.length === 0
-                ? <View style={[s.centered, { marginTop: 24 }]}>
-                    <Ionicons name="calendar-outline" size={40} color="#ccc" />
-                    <Text style={s.emptyTitle}>Sin actividades completadas esta semana</Text>
-                    <Text style={s.emptySub}>Cuando completes una, la verás aquí.</Text>
-                </View>
-                : items.map(item => <HistorialCard key={item.activityId} item={item} />)
-            }
-        </>
-    );
-}
-
 function HistorialCard({ item }: { item: HistorialEntry }) {
     const tags: string[] = [];
     if (item.xpBreakdown) {
-        if (item.xpBreakdown.verification > 0) tags.push('Foto');
-        if (item.xpBreakdown.questions > 0) tags.push('Preguntas');
-        if (item.xpBreakdown.pomodoro > 0) tags.push('Pomodoro');
+        if (item.xpBreakdown.verification > 0) tags.push(`Verificación +${item.xpBreakdown.verification} XP`);
+        if (item.xpBreakdown.questions > 0) tags.push(`Respuestas +${item.xpBreakdown.questions} XP`);
+        if (item.xpBreakdown.pomodoro > 0) tags.push(`Pomodoro +${item.xpBreakdown.pomodoro} XP`);
     }
 
     return (
@@ -415,10 +390,6 @@ const s = StyleSheet.create({
     },
     nivelLabel: { fontSize: 12, color: '#888', textAlign: 'center', fontWeight: '600' },
 
-    seccionTitulo: {
-        fontSize: 14, fontWeight: '700', color: '#0D1B3E',
-        marginBottom: 12,
-    },
     rachaRow: {
         flexDirection: 'row', justifyContent: 'space-between',
         backgroundColor: '#fff', borderRadius: 14, padding: 16,

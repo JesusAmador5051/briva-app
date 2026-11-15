@@ -1,4 +1,6 @@
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { useState } from 'react';
+import ActividadCompletadaModal from '../../components/ActividadCompletadaModal';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,10 +23,11 @@ const FASE_COLOR: Record<string, string> = {
 export default function TimerScreen({ navigation, route }: any) {
 
     const actividad: Actividad = route.params.actividad;
+    const [mostrarActividadCompletada, setMostrarActividadCompletada] = useState(false);
     
     const insets = useSafeAreaInsets();
     const {
-        sesion, segundos, loading,
+        sesion, segundos, loading, consultando, errorEstado, cargarEstado,
         corriendo, pausado, finalizado, sinIniciar,
         formatearTiempo, segundosFase,
         iniciar, pausar, reanudar, finalizar,
@@ -44,22 +47,28 @@ export default function TimerScreen({ navigation, route }: any) {
         if (actividad.verificationMethod === 'none') {
             try {
                 await completarSinVerificacionFn(actividad.id);
+                setMostrarActividadCompletada(true);
             } catch {
                 // Si ya estaba completada o falla, no bloqueamos la navegación
             }
         }
 
-        navigation.goBack();
     };
 
     return (
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }}>
+            {mostrarActividadCompletada && (
+                <ActividadCompletadaModal resultado={null} onContinuar={() => {
+                    setMostrarActividadCompletada(false);
+                    navigation.goBack();
+                }} />
+            )}
             <View style={{ height: insets.top, backgroundColor: 'transparent' }} />
     
             <View style={styles.modalWrapper}>
     
                 <View style={styles.header}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                    <TouchableOpacity accessibilityLabel="Cerrar temporizador" disabled={loading} onPress={() => navigation.goBack()} style={styles.backBtn}>
                         <Ionicons name="arrow-back" size={24} color="#fff" />
                     </TouchableOpacity>
                     <Text style={styles.headerTitulo}>
@@ -70,10 +79,18 @@ export default function TimerScreen({ navigation, route }: any) {
     
                 <Text style={styles.subtitulo} numberOfLines={1}>
                     {actividad.title}
-                    {sesion && ` - ${sesion.status === 'running' ? 'En curso' : sesion.status === 'paused' ? 'Pausado' : 'Finalizado'}`}
                 </Text>
     
                 <View style={styles.card}>
+                    <Text style={styles.estadoSesion}>
+                        {consultando ? 'Consultando estado…' : errorEstado ? 'No se pudo consultar el estado' :
+                            corriendo ? 'Corriendo' : pausado ? 'Pausado' : finalizado ? 'Finalizado' : 'Sin iniciar'}
+                    </Text>
+                    {errorEstado && (
+                        <TouchableOpacity onPress={cargarEstado} accessibilityRole="button">
+                            <Text style={styles.estadoSesion}>Reintentar</Text>
+                        </TouchableOpacity>
+                    )}
     
                     <Image
                         source={require('../../../assets/stickWork.png')}
@@ -82,7 +99,7 @@ export default function TimerScreen({ navigation, route }: any) {
                     />
     
                     <Text style={styles.reloj}>
-                        {esPomodoro && corriendo
+                        {esPomodoro && (corriendo || pausado)
                             ? formatearTiempo(segundosFase())
                             : formatearTiempo(segundos)
                         }
@@ -136,6 +153,7 @@ export default function TimerScreen({ navigation, route }: any) {
                             <>
                                 <TouchableOpacity
                                     style={[styles.btnRedondo, { backgroundColor: '#C85E02' }, loading && { opacity: 0.6 }]}
+                                    accessibilityLabel="Finalizar temporizador"
                                     onPress={handleFinalizar}
                                     disabled={loading}
                                 >
@@ -166,6 +184,7 @@ export default function TimerScreen({ navigation, route }: any) {
                             <>
                                 <TouchableOpacity
                                     style={[styles.btnRedondo, { backgroundColor: '#C85E02' }, loading && { opacity: 0.6 }]}
+                                    accessibilityLabel="Finalizar temporizador"
                                     onPress={handleFinalizar}
                                     disabled={loading}
                                 >
@@ -184,13 +203,16 @@ export default function TimerScreen({ navigation, route }: any) {
                     </View>
     
                     {(corriendo || pausado) && (
-                        <TouchableOpacity
-                            style={[styles.btnContinuar, loading && { opacity: 0.6 }]}
-                            onPress={handleFinalizar}
-                            disabled={loading}
-                        >
-                            <Text style={styles.btnContinuarText}>Continuar</Text>
-                        </TouchableOpacity>
+                        <View style={[styles.accionesSesion, loading && { opacity: 0.6 }]}>
+                            <TouchableOpacity accessibilityRole="button" style={styles.btnFinalizarSesion}
+                                onPress={handleFinalizar} disabled={loading}>
+                                <Text style={styles.btnContinuarText}>Finalizar</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity accessibilityRole="button" style={[styles.btnFinalizarSesion, styles.btnGuardar]}
+                                onPress={() => navigation.goBack()} disabled={loading}>
+                                <Text style={styles.btnContinuarText}>Guardar</Text>
+                            </TouchableOpacity>
+                        </View>
                     )}
     
                     {finalizado && (
@@ -202,6 +224,7 @@ export default function TimerScreen({ navigation, route }: any) {
                             </Text>
                             <TouchableOpacity
                                 style={[styles.btnContinuar, { marginTop: 8 }]}
+                                disabled={loading}
                                 onPress={() => navigation.goBack()}
                             >
                                 <Text style={styles.btnContinuarText}>Volver</Text>
@@ -217,6 +240,10 @@ export default function TimerScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
+    accionesSesion: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 10 },
+    btnFinalizarSesion: { backgroundColor: '#C85E02', borderRadius: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+    btnGuardar: { backgroundColor: '#1FA9A6' },
+    estadoSesion: { color: '#0F766E', fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
     modalWrapper: {
         marginTop:60,
         marginHorizontal: 16,

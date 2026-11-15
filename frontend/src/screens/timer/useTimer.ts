@@ -1,62 +1,62 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { iniciarTimer, pausarTimer, reanudarTimer, finalizarTimer, getEstadoTimer, saltarFaseTimer } from '../../api/timer';
 import { TimerSession } from '../../types/timer.types';
 import { Actividad } from '../../types/actividades.types';
 
 export function useTimer(actividad: Actividad) {
     const [sesion, setSesion] = useState<TimerSession | null>(null);
-    const [segundos, setSegundos] = useState(0);
+    const [ahora, setAhora] = useState(Date.now);
     const [loading, setLoading] = useState(false);
-    const intervaloRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const [consultando, setConsultando] = useState(true);
+    const [errorEstado, setErrorEstado] = useState(false);
 
-    useEffect(() => {
-        const cargarEstado = async () => {
-            try {
-                const estado = await getEstadoTimer(actividad.id);
-                setSesion(estado);
-                if (estado.status === 'running') {
-                    const segundosDesdeInicio = Math.floor(
-                        (Date.now() - new Date(estado.startedAt).getTime()) / 1000
-                    );
-                    setSegundos(estado.accumulatedSeconds + segundosDesdeInicio);
-                    arrancarIntervalo();
-                } else {
-                    setSegundos(estado.accumulatedSeconds);
-                }
-            } catch {
-
+    const cargarEstado = useCallback(async () => {
+        setConsultando(true);
+        setErrorEstado(false);
+        try {
+            setSesion(await getEstadoTimer(actividad.id));
+        } catch (error: any) {
+            if (error?.response?.status === 404) {
+                setSesion(null);
+            } else {
+                setErrorEstado(true);
             }
-        };
-
-        cargarEstado();
-        return () => detenerIntervalo();
+        } finally {
+            setAhora(Date.now());
+            setConsultando(false);
+        }
     }, [actividad.id]);
 
+    useEffect(() => {
+        void cargarEstado();
+    }, [cargarEstado]);
 
-    const arrancarIntervalo = useCallback(() => {
-        if (intervaloRef.current) return;
-        intervaloRef.current = setInterval(() => {
-            setSegundos((prev) => prev + 1);
-        }, 1000);//cada 1000ms
-    }, []);
+    useEffect(() => {
+        if (sesion?.status !== 'running') return;
+        const actualizar = () => setAhora(Date.now());
+        actualizar();
+        const intervalo = setInterval(actualizar, 1000);
+        const suscripcion = AppState.addEventListener('change', estado => {
+            if (estado === 'active') actualizar();
+        });
+        return () => {
+            clearInterval(intervalo);
+            suscripcion.remove();
+        };
+    }, [sesion]);
 
-    const detenerIntervalo = useCallback(() => {
-        if (intervaloRef.current) {
-            clearInterval(intervaloRef.current);
-            intervaloRef.current = null;
-        }
-    }, []);
+    const segundos = (sesion?.accumulatedSeconds ?? 0) + (sesion?.status === 'running'
+        ? Math.max(0, Math.floor((ahora - new Date(sesion.startedAt).getTime()) / 1000))
+        : 0);
 
     const iniciar = useCallback(async () => {
         setLoading(true);
         try {
             const nueva = await iniciarTimer(actividad.id);
             setSesion(nueva);
-            setSegundos(0);
-            arrancarIntervalo();
         } catch (err: any) {
             const msg = err?.response?.data?.message ?? 'Error al iniciar';
             Alert.alert('Error', msg);
@@ -68,7 +68,6 @@ export function useTimer(actividad: Actividad) {
     const pausar = useCallback(async () => {
         if (!sesion) return;
         setLoading(true);
-        detenerIntervalo();
         try {
             const pausada = await pausarTimer(sesion.id,
                 {
@@ -78,10 +77,8 @@ export function useTimer(actividad: Actividad) {
                 }
             );
             setSesion(pausada);
-            setSegundos(pausada.accumulatedSeconds);
         } catch (err: any) {
             Alert.alert('Error', 'No se pudo pausar');
-            arrancarIntervalo(); // si falla, vuelve a correr
         } finally {
             setLoading(false);
         }
@@ -93,7 +90,6 @@ export function useTimer(actividad: Actividad) {
         try {
             const reanudada = await reanudarTimer(sesion.id);
             setSesion(reanudada);
-            arrancarIntervalo();
         } catch (err: any) {
             Alert.alert('Error', 'No se pudo reanudar');
         } finally {
@@ -104,7 +100,6 @@ export function useTimer(actividad: Actividad) {
     const finalizar = useCallback(async (): Promise<boolean> => {
         if (!sesion) return false;
         setLoading(true);
-        detenerIntervalo();
         try {
             const finalizada = await finalizarTimer(sesion.id);
             setSesion(finalizada);
@@ -147,8 +142,9 @@ export function useTimer(actividad: Actividad) {
                 sesion.currentPhase === 'short_break' ? config.shortBreakMinutes :
                     config.longBreakMinutes;
         const totalFase = minutosFase * 60;
+        const fin = sesion.status === 'paused' && sesion.pausedAt ? new Date(sesion.pausedAt).getTime() : ahora;
         const transcurridos = sesion.phaseStartedAt
-            ? Math.floor((Date.now() - new Date(sesion.phaseStartedAt).getTime()) / 1000)
+            ? Math.max(0, Math.floor((fin - new Date(sesion.phaseStartedAt).getTime()) / 1000))
             : 0;
         return Math.max(0, totalFase - transcurridos);
     };
@@ -157,10 +153,13 @@ export function useTimer(actividad: Actividad) {
         sesion,
         segundos,
         loading,
+        consultando,
+        errorEstado,
+        cargarEstado,
         corriendo: sesion?.status === 'running',
         pausado: sesion?.status === 'paused',
         finalizado: sesion?.status === 'finished',
-        sinIniciar: !sesion,
+        sinIniciar: !sesion && !consultando && !errorEstado,
         formatearTiempo,
         segundosFase,
         iniciar,

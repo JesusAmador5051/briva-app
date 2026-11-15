@@ -16,6 +16,7 @@ import { useConfigStore } from '../../store/configStore';
 import { CommonActions } from '@react-navigation/native';
 import { updateActividad } from '../../api/actividades';
 import InfoTooltip from '../actividad/components/infotooltip';
+import { confirmarCancelarVerificacion } from './confirmarCancelarVerificacion';
 const MODO_INFO: Record<string, string> = {
     flexible: 'Sin restricciones estrictas. Puedes omitir la verificación con el desbloqueo manual, sin espera.',
     normal: 'Balance entre flexibilidad y disciplina. Omitir la verificación te hace esperar 5 minutos y la actividad no suma XP.',
@@ -32,6 +33,8 @@ const duracionLabel = (minutos: number): string => {
 
 export default function VerificationSummaryScreen({ route, navigation }: any) {
     const insets = useSafeAreaInsets();
+    const cancelarVerificacion = () => confirmarCancelarVerificacion(() =>
+        navigation.navigate('Tabs', { screen: 'Home' }));
     const { actividad }: { actividad: Actividad } = route.params;
 
     const [isLoading, setIsLoading] = useState(false);
@@ -191,7 +194,7 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
             <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
                 <TouchableOpacity 
                     style={styles.backBtn} 
-                    onPress={() => navigation.goBack()}
+                    onPress={cancelarVerificacion}
                 >
                     <Ionicons name="arrow-back" size={24} color="#fff" />
                 </TouchableOpacity>
@@ -301,16 +304,22 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                 <TouchableOpacity style={styles.btnComenzar} onPress={handleComenzar}>
                     <Text style={styles.btnComenzarText}>Comenzar verificación</Text>
                 </TouchableOpacity>
-
-                <TouchableOpacity style={styles.btnDesbloqueo} onPress={handleDesbloqueoManual}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={styles.btnDesbloqueoText}>Desbloqueo Manual</Text>
+                <View style={styles.accionesSecundarias}>
+                    <TouchableOpacity accessibilityRole="button" style={styles.btnCancelar} onPress={cancelarVerificacion}>
+                        <Text style={styles.btnCancelarTexto}>Cancelar</Text>
+                    </TouchableOpacity>
+                    <View style={styles.btnDesbloqueo}>
+                        <TouchableOpacity accessibilityRole="button" onPress={handleDesbloqueoManual}>
+                            <Text style={styles.btnDesbloqueoText}>Desbloqueo manual</Text>
+                        </TouchableOpacity>
                         <InfoTooltip
                             titulo="Desbloqueo manual"
                             descripcion="Te deja omitir la verificación. Según tu modo de rutina esperarás unos minutos con las apps bloqueadas y la actividad no sumará XP."
+                            color="#fff"
+                            size={16}
                         />
                     </View>
-                </TouchableOpacity>
+                </View>
             </View>
         </View>
     );
@@ -470,16 +479,23 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '700',
     },
+    accionesSecundarias: { flexDirection: 'row', gap: 8 },
+    btnCancelar: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: '#B91C1C', alignItems: 'center', justifyContent: 'center', padding: 8 },
+    btnCancelarTexto: { color: '#B91C1C', fontSize: 13, fontWeight: '700' },
     btnDesbloqueo: {
-        backgroundColor: '#E0FFFF',
-        borderRadius: 12,
-        paddingVertical: 16,
+        flex: 2,
+        flexDirection: 'row',
+        gap: 6,
+        backgroundColor: '#1FA9A6',
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
     btnDesbloqueoText: {
-        color: '#1FA9A6',
-        fontSize: 16,
+        color: '#fff',
+        fontSize: 13,
         fontWeight: '700',
     },
 });

@@ -7,6 +7,7 @@ export default function EditarActividadScreen({ navigation, route }: any) {
     <ActividadFormScreen
       navigation={navigation}
       actividadInicial={actividad}
+      mostrarTicketAlEditar={route.params.mostrarTicketAlEditar === true}
       headerTitulo="Editar"
       headerCaption="Modifica los campos que necesites"
       labelGuardar="Guardar"

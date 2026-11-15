@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -211,16 +211,34 @@ interface TarjetaProps {
     onPosponer: () => void;
     onEliminar: () => void;
     onEditar: () => void;
+    seleccionando: boolean;
+    seleccionada: boolean;
+    procesando: boolean;
+    onSeleccionar: () => void;
 }
 
-function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onEditar }: TarjetaProps) {
+function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onEditar,
+    seleccionando, seleccionada, procesando, onSeleccionar }: TarjetaProps) {
     const pospuesta = actividad.status === 'overdue_postponed';
     const estado = getStatusConfig(actividad.status);
 
     return (
-        <View style={tarjStyles.card}>
+        <TouchableOpacity
+            style={[tarjStyles.card, seleccionada && tarjStyles.cardSeleccionada]}
+            activeOpacity={seleccionando ? 0.75 : 1}
+            onLongPress={onSeleccionar}
+            onPress={seleccionando ? onSeleccionar : undefined}
+            disabled={procesando}
+            accessible={seleccionando}
+            accessibilityRole={seleccionando ? 'checkbox' : undefined}
+            accessibilityLabel={seleccionando ? actividad.title : undefined}
+            accessibilityState={seleccionando ? { checked: seleccionada, disabled: procesando } : undefined}
+        >
             {/* Top: título + cápsula de estado */}
             <View style={tarjStyles.cardTop}>
+                {seleccionando && (
+                    <Ionicons name={seleccionada ? 'checkbox' : 'square-outline'} size={21} color="#0F766E" />
+                )}
                 <Text style={tarjStyles.titulo} numberOfLines={2}>
                     {actividad.title}
                 </Text>
@@ -236,11 +254,19 @@ function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onE
             <View style={tarjStyles.metaLinea}>
                 <PriorityPill priority={actividad.priority} />
                 <Text style={tarjStyles.metaTexto}>
-                    {duracionLabel(actividad.estimatedDuration)}
-                    {'  ·  '}
                     {CATEGORIA_LABEL[actividad.category] ?? actividad.category}
+                    {' · Tiempo estimado: '}
+                    {duracionLabel(actividad.estimatedDuration)}
                 </Text>
             </View>
+            {actividad.verificationMethod !== 'none' && (
+                <View style={tarjStyles.metaLinea}>
+                    <Ionicons name="shield-checkmark-outline" size={13} color="#64748B" />
+                    <Text style={tarjStyles.metaTexto}>
+                        {VERIFICACION_LABEL[actividad.verificationMethod]}
+                    </Text>
+                </View>
+            )}
 
             {/* Fila 3: atraso + fecha */}
             <View style={tarjStyles.metaLinea}>
@@ -252,7 +278,7 @@ function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onE
                 </Text>
             </View>
 
-            <View style={tarjStyles.accionesRow}>
+            {!seleccionando && <View style={tarjStyles.accionesRow}>
                 <TouchableOpacity style={tarjStyles.btnPrimary} onPress={onReprogramar}>
                     <Ionicons name="calendar-outline" size={13} color="#fff" />
                     <Text style={tarjStyles.btnPrimaryText}>Reprogramar</Text>
@@ -274,8 +300,8 @@ function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onE
                 <TouchableOpacity style={tarjStyles.btnDanger} onPress={onEliminar}>
                     <Ionicons name="trash-outline" size={13} color="#DC2626" />
                 </TouchableOpacity>
-            </View>
-        </View>
+            </View>}
+        </TouchableOpacity>
     );
 }
 
@@ -295,6 +321,69 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
     } = useAtrasadas();
 
     const [modalActividad, setModalActividad] = useState<Actividad | null>(null);
+    const [seleccionando, setSeleccionando] = useState(false);
+    const [seleccion, setSeleccion] = useState<string[]>([]);
+    const [procesandoLote, setProcesandoLote] = useState(false);
+    const loteEnCurso = useRef(false);
+    const seleccionadas = actividades.filter(actividad => seleccion.includes(actividad.id));
+
+    const alternarSeleccion = (id: string) => {
+        if (loteEnCurso.current) return;
+        setSeleccionando(true);
+        setSeleccion(prev => prev.includes(id) ? prev.filter(actual => actual !== id) : [...prev, id]);
+    };
+
+    const confirmarLote = (accion: 'reprogramar' | 'eliminar') => {
+        if (loteEnCurso.current || !seleccionadas.length) return;
+        const eliminarLote = accion === 'eliminar';
+        const cantidad = seleccionadas.length;
+        const etiqueta = eliminarLote ? 'Eliminar' : 'Reprogramar';
+        Alert.alert(
+            `${etiqueta} ${cantidad} ${cantidad === 1 ? 'actividad' : 'actividades'}`,
+            eliminarLote
+                ? 'Las actividades seleccionadas se eliminarán de forma permanente.'
+                : 'Briva buscará un horario disponible para cada actividad y las reprogramará una por una.',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: etiqueta, style: eliminarLote ? 'destructive' : 'default', onPress: async () => {
+                    if (loteEnCurso.current) return;
+                    loteEnCurso.current = true;
+                    setProcesandoLote(true);
+                    const fallidas: Actividad[] = [];
+                    const horarios: { inicio: number; fin: number }[] = [];
+                    try {
+                        for (const actividad of seleccionadas) {
+                            if (eliminarLote) {
+                                if (!await eliminar(actividad.id)) fallidas.push(actividad);
+                                continue;
+                            }
+                            const sugerencia = await obtenerSugerencia(actividad.id);
+                            const inicio = sugerencia ? Date.parse(sugerencia) : NaN;
+                            const fin = inicio + actividad.estimatedDuration * 60_000;
+                            const cruzaLote = horarios.some(horario => inicio < horario.fin && fin > horario.inicio);
+                            if (!sugerencia || !Number.isFinite(inicio) || cruzaLote || !await reprogramar(actividad.id, sugerencia)) {
+                                fallidas.push(actividad);
+                            } else {
+                                horarios.push({ inicio, fin });
+                            }
+                        }
+                        setSeleccion(fallidas.map(actividad => actividad.id));
+                        setSeleccionando(fallidas.length > 0);
+                        await fetchAtrasadas();
+                        Alert.alert(
+                            'Resultado de la selección',
+                            `${cantidad - fallidas.length} ${eliminarLote ? 'eliminadas' : 'reprogramadas'}.${
+                                fallidas.length ? ` Pendientes de reintentar: ${fallidas.map(actividad => actividad.title).join(', ')}.` : ''
+                            }`,
+                        );
+                    } finally {
+                        loteEnCurso.current = false;
+                        setProcesandoLote(false);
+                    }
+                } },
+            ],
+        );
+    };
 
     // Mejora 47: aviso cuando cambia la zona horaria del dispositivo
     const [cambioZona, setCambioZona] = useState<CambioZonaHoraria | null>(null);
@@ -316,7 +405,7 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
     // Refrescar al volver a este tab/screen
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', () => {
-            fetchAtrasadas();
+            if (!loteEnCurso.current) void fetchAtrasadas();
             revisarZona();
         });
         return unsubscribe;
@@ -372,8 +461,33 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
                         </Text>
                     )}
                 </View>
+                {actividades.length > 0 && (
+                    <TouchableOpacity accessibilityRole="button" disabled={procesandoLote || loading}
+                        style={s.seleccionBoton}
+                        onPress={() => {
+                            setSeleccion([]);
+                            setSeleccionando(!seleccionando);
+                        }}>
+                        <Text style={s.seleccionTexto}>{seleccionando ? 'Salir' : 'Seleccionar'}</Text>
+                    </TouchableOpacity>
+                )}
             </View>
 
+            {seleccionando && (
+                <View style={s.loteBarra}>
+                    <Text style={s.seleccionTexto}>{procesandoLote ? 'Procesando…' : `${seleccionadas.length} seleccionadas`}</Text>
+                    <View style={s.loteAcciones}>
+                        <TouchableOpacity accessibilityRole="button" style={s.seleccionBoton}
+                            disabled={!seleccionadas.length || procesandoLote || loading} onPress={() => confirmarLote('reprogramar')}>
+                            <Text style={s.seleccionTexto}>Reprogramar</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity accessibilityRole="button" style={[s.seleccionBoton, s.loteEliminar]}
+                            disabled={!seleccionadas.length || procesandoLote || loading} onPress={() => confirmarLote('eliminar')}>
+                            <Text style={s.loteEliminarTexto}>Eliminar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            )}
             {cambioZona && (
                 <View style={s.zonaBanner}>
                     <Ionicons name="globe-outline" size={20} color="#C85E02" />
@@ -416,13 +530,17 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
                     refreshControl={
                         <RefreshControl
                             refreshing={loading}
-                            onRefresh={() => fetchAtrasadas()}
+                            onRefresh={() => { if (!loteEnCurso.current) void fetchAtrasadas(); }}
                             tintColor="#1FA9A6"
                         />
                     }
                     renderItem={({ item }) => (
                         <TarjetaAtrasada
                             actividad={item}
+                            seleccionando={seleccionando}
+                            seleccionada={seleccion.includes(item.id)}
+                            procesando={procesandoLote}
+                            onSeleccionar={() => alternarSeleccion(item.id)}
                             onReprogramar={() => setModalActividad(item)}
                             onPosponer={() => handlePosponer(item.id)}
                             onEliminar={() => handleEliminar(item.id, item.title)}
@@ -448,6 +566,12 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
 
 
 const s = StyleSheet.create({
+    loteBarra: { paddingHorizontal: 16, paddingVertical: 8, gap: 6, backgroundColor: '#fff' },
+    loteAcciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    seleccionBoton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#E8FFFF' },
+    seleccionTexto: { color: '#0F766E', fontWeight: '700' },
+    loteEliminar: { backgroundColor: '#FEE2E2' },
+    loteEliminarTexto: { color: '#B91C1C', fontWeight: '700' },
     container: { flex: 1, backgroundColor: '#F0FAFA' },
     header: {
         flexDirection: 'row',
@@ -486,6 +610,7 @@ const s = StyleSheet.create({
 });
 
 const tarjStyles = StyleSheet.create({
+    cardSeleccionada: { backgroundColor: '#E8FFFF', borderColor: '#1FA9A6' },
     card: {
         backgroundColor: '#FFFFFF',
         borderColor: '#E2E8F0',

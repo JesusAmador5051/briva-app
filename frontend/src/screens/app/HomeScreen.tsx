@@ -1,20 +1,27 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl, Alert, Modal } from 'react-native';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { getEstadoTimer } from '../../api/timer';
+import type { TimerSession } from '../../types/timer.types';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 import { useActividades } from './useActividades';
 import { Actividad } from '../../types/actividades.types';
+
 import ActividadModal from './ActividadModal';
-import { CATEGORIA_LABEL, getStatusConfig, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
+import { CATEGORIA_LABEL, getStatusConfig, VERIFICACION_LABEL, PRIORITY_CONFIG, PRIORITY_PILL } from '../actividad/constants/actividades.cons';
 import PriorityPill from '../actividad/components/PriorityPill';
+import Collapsible from '../actividad/components/Collapsible';
 import { getAtrasadas } from '../../api/actividades';
 import { completarSinVerificacionFn } from '../../api/verification.api';
+import ActividadCompletadaModal from '../../components/ActividadCompletadaModal';
 import { useConfigStore } from '../../store/configStore';
 import { updateRoutineMode } from '../../api/config';
 import { RoutineMode } from '../../types/config.types';
+
 
 const DIAS_CORTO = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 const MESES = [
@@ -116,6 +123,7 @@ function ActividadCard({
     onCompletar,
     onEditar,
     onEliminar,
+    onTimer,
 }: {
     actividad: Actividad;
     onPress: () => void;
@@ -124,12 +132,26 @@ function ActividadCard({
     onCompletar: () => void;
     onEditar: () => void;
     onEliminar: () => void;
+    onTimer: () => void;
 }) {
     const completada = actividad.status === 'completed';
     const puedeCompletar =
         actividad.status === 'pending' || actividad.status === 'in_progress' || actividad.status === 'overdue';
     const tieneTimer = actividad.timerType === 'simple' || actividad.timerType === 'pomodoro';
-    const iniciaTimer = actividad.status !== 'in_progress' && tieneTimer;
+    const [estadoTimer, setEstadoTimer] = useState<TimerSession['status'] | null>(null);
+    useFocusEffect(useCallback(() => {
+        if (!tieneTimer || completada || actividad.status === 'pending') return;
+        let activo = true;
+        void getEstadoTimer(actividad.id).then(sesion => {
+            if (activo) setEstadoTimer(sesion.status);
+        }).catch(error => {
+            if (activo && error?.response?.status === 404) setEstadoTimer(null);
+        });
+        return () => { activo = false; };
+    }, [actividad.id, actividad.status, completada, tieneTimer]));
+    const timerFinalizado = completada || estadoTimer === 'finished';
+    const etiquetaTimer = estadoTimer === 'running' ? 'Ver' : estadoTimer === 'paused' ? 'Reanudar' : 'Iniciar';
+    const mostrarCompletar = puedeCompletar && (!tieneTimer || estadoTimer === 'finished');
     const colorPrioridad = PRIORITY_CONFIG[actividad.priority].color;
     const verificacion =
         actividad.verificationMethod !== 'none' ? VERIFICACION_LABEL[actividad.verificationMethod] : null;
@@ -195,14 +217,26 @@ function ActividadCard({
 
             {/* Fila 4: acciones (igual que en Atrasadas) */}
             <View style={styles.accionesRow}>
-                {puedeCompletar && (
+                {mostrarCompletar && (
                     <TouchableOpacity style={styles.btnPrimary} onPress={onCompletar}>
                         <Ionicons
-                            name={iniciaTimer ? 'play' : 'checkmark-circle-outline'}
+                            name="checkmark-circle-outline"
                             size={14}
                             color="#fff"
                         />
-                        <Text style={styles.btnPrimaryText}>{iniciaTimer ? 'Iniciar' : 'Completar'}</Text>
+                        <Text style={styles.btnPrimaryText}>Completar</Text>
+                    </TouchableOpacity>
+                )}
+                {tieneTimer && (
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={timerFinalizado ? 'Temporizador finalizado' : `${etiquetaTimer} temporizador`}
+                        disabled={timerFinalizado || !puedeCompletar}
+                        onPress={onTimer}
+                        style={[timerFinalizado || !puedeCompletar ? styles.timerDesactivado : styles.btnPrimary]}
+                    >
+                        <Ionicons name="time-outline" size={16} color={timerFinalizado || !puedeCompletar ? "#64748B" : "#fff"} />
+                        {!timerFinalizado && puedeCompletar && <Text style={styles.btnPrimaryText}>{etiquetaTimer}</Text>}
                     </TouchableOpacity>
                 )}
 
@@ -256,6 +290,7 @@ export default function HomeScreen({ navigation, route }: any) {
 
 
     const [modalActividad, setModalActividad] = useState<Actividad | null>(null);
+    const [mostrarActividadCompletada, setMostrarActividadCompletada] = useState(false);
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -367,7 +402,6 @@ export default function HomeScreen({ navigation, route }: any) {
     };
 
     const ejecutarCompletar = async (act: Actividad) => {
-        const tieneTimer = act.timerType === 'simple' || act.timerType === 'pomodoro';
         const tieneVerificacion = act.verificationMethod !== 'none';
 
         const puedeCompletar = act.status === 'pending' || act.status === 'overdue' || act.status === 'in_progress';
@@ -375,22 +409,15 @@ export default function HomeScreen({ navigation, route }: any) {
         if (puedeCompletar && tieneVerificacion) {
             navigation.navigate('VerificationSummary', {
                 actividad: act,
-                autoStartTimer: tieneTimer && act.status !== 'in_progress',
             });
             return;
         }
 
-        // pending/overdue + con timer -> navegar al timer
-        if ((act.status === 'pending' || act.status === 'overdue') && tieneTimer) {
-            navigation.navigate('Timer', { actividad: act });
-            return;
-        }
-
-        // sin timer + sin verificacion -> completar directo
-        if (!tieneTimer && !tieneVerificacion) {
+        if (puedeCompletar && !tieneVerificacion) {
             try {
                 await completarSinVerificacionFn(act.id);
                 actualizarActividad({ ...act, status: 'completed' });
+                setMostrarActividadCompletada(true);
             } catch { /* si ya estaba completada, ignorar */ }
             return;
         }
@@ -431,7 +458,29 @@ export default function HomeScreen({ navigation, route }: any) {
         }
     }, [route?.params?.actividadActualizada]);
 
-    const [totalAtrasadas, setTotalAtrasadas] = useState(0);
+    const [totalAtrasadas, setTotalAtrasadas] = useState<number | null>(null);
+    const [resumenAlertasVisible, setResumenAlertasVisible] = useState(false);
+    const [atrasadasResumen, setAtrasadasResumen] = useState<Actividad[]>([]);
+    const [estadoResumen, setEstadoResumen] = useState<'cargando' | 'listo' | 'error'>('cargando');
+
+    const abrirResumenAlertas = async () => {
+        setResumenAlertasVisible(true);
+        setEstadoResumen('cargando');
+        try {
+            const limit = 20;
+            const primera = await getAtrasadas({ page: 1, limit });
+            const actividades = [...primera.data];
+            for (let page = 2; page <= Math.ceil(primera.total / limit); page++) {
+                const siguiente = await getAtrasadas({ page, limit });
+                actividades.push(...siguiente.data);
+            }
+            setTotalAtrasadas(primera.total);
+            setAtrasadasResumen(actividades);
+            setEstadoResumen('listo');
+        } catch {
+            setEstadoResumen('error');
+        }
+    };
 
     useEffect(() => {
         const cargarBadge = async () => {
@@ -458,8 +507,39 @@ export default function HomeScreen({ navigation, route }: any) {
         navigation.navigate('Atrasadas');
     };
 
+    const esAtrasada = (actividad: Actividad) =>
+        actividad.status === 'overdue' || actividad.status === 'overdue_postponed';
+    const atrasadasDelDia = visibles.filter(esAtrasada);
+    const renderizarTarjetas = (lista: Actividad[]) => lista.map((act, index) => {
+        const hora = horaLabel(act.startDatetime);
+        const horaAnterior = index > 0 ? horaLabel(lista[index - 1].startDatetime) : null;
+        return (
+            <View key={act.id}>
+                {hora !== horaAnterior && (
+                    <View style={styles.horaRow}>
+                        <Text style={styles.horaLabel}>{hora}</Text>
+                        <View style={styles.horaLinea} />
+                    </View>
+                )}
+                <ActividadCard
+                    actividad={act}
+                    expanded={expandedId === act.id}
+                    onPress={() => handleToggleCard(act.id)}
+                    onLongPress={() => setModalActividad(act)}
+                    onEditar={() => navigation.navigate('EditarActividad', { actividad: act })}
+                    onEliminar={() => confirmarEliminar(act)}
+                    onCompletar={() => manejarCompletar(act)}
+                    onTimer={() => navigation.navigate('Timer', { actividad: act })}
+                />
+            </View>
+        );
+    });
+
     return (
         <View style={{ flex: 1, backgroundColor: '#E8FFFF' }}>
+            {mostrarActividadCompletada && (
+                <ActividadCompletadaModal resultado={null} onContinuar={() => setMostrarActividadCompletada(false)} />
+            )}
 
             {/* ── Header ── */}
             <View style={{ paddingTop: insets.top, backgroundColor: '#fff' }}>
@@ -468,16 +548,16 @@ export default function HomeScreen({ navigation, route }: any) {
                     <Text style={styles.headerTitle}>
                         Mi <Text style={{ color: '#1FA9A6' }}>Agenda</Text>
                     </Text>
-                    {totalAtrasadas > 0 && (
                         <TouchableOpacity
-                            style={styles.atrasadasBadgeBtn}
-                            onPress={irAAtrasadas}
+                            style={[styles.atrasadasBadgeBtn, !totalAtrasadas && { backgroundColor: '#0F766E' }]}
+                            onPress={abrirResumenAlertas}
+                            accessibilityRole="button"
+                            accessibilityLabel="Resumen de alertas"
                             activeOpacity={0.75}
                         >
-                            <Ionicons name="alert-circle" size={15} color="#fff" />
-                            <Text style={styles.atrasadasBadgeText}>{totalAtrasadas}</Text>
+                            <Ionicons name="notifications-outline" size={17} color="#fff" />
+                            {!!totalAtrasadas && <Text style={styles.atrasadasBadgeText}>{totalAtrasadas}</Text>}
                         </TouchableOpacity>
-                    )}
                 </View>
                 <View style={styles.fechaRow}>
                     <Text style={[styles.headerSub, { marginBottom: 0 }]}>{fechaLarga}</Text>
@@ -657,32 +737,99 @@ export default function HomeScreen({ navigation, route }: any) {
                     </View>
                 )}
 
-                {visibles.map((act, index) => {
-                    const hora = horaLabel(act.startDatetime);
-                    const horaAnterior = index > 0 ? horaLabel(visibles[index - 1].startDatetime) : null;
-                    const mostrarHora = hora !== horaAnterior;
-
-                    return (
-                        <View key={act.id}>
-                            {mostrarHora && (
-                                <View style={styles.horaRow}>
-                                    <Text style={styles.horaLabel}>{hora}</Text>
-                                    <View style={styles.horaLinea} />
-                                </View>
-                            )}
-                            <ActividadCard
-                                actividad={act}
-                                expanded={expandedId === act.id}
-                                onPress={() => handleToggleCard(act.id)}
-                                onLongPress={() => setModalActividad(act)}
-                                onEditar={() => navigation.navigate('EditarActividad', { actividad: act })}
-                                onEliminar={() => confirmarEliminar(act)}
-                                onCompletar={() => manejarCompletar(act)}
-                            />
-                        </View>
-                    );
-                })}
+                {renderizarTarjetas(visibles.filter(actividad => !esAtrasada(actividad)))}
+                {atrasadasDelDia.length > 0 && (
+                    <Collapsible key={selectedDate.toDateString()} titulo={`Atrasadas (${atrasadasDelDia.length})`}>
+                        {renderizarTarjetas(atrasadasDelDia)}
+                    </Collapsible>
+                )}
             </ScrollView>
+
+            <Modal
+                visible={resumenAlertasVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setResumenAlertasVisible(false)}
+            >
+                <View style={styles.alertasFondo}>
+                    <View style={styles.alertasModal} accessibilityViewIsModal>
+                        <View style={styles.alertasTituloRow}>
+                            <Text style={styles.alertasTitulo}>Resumen de alertas</Text>
+                            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar resumen" hitSlop={8}
+                                onPress={() => setResumenAlertasVisible(false)}>
+                                <Ionicons name="close" size={24} color="#334155" />
+                            </TouchableOpacity>
+                        </View>
+                        <Text style={styles.alertasTotal}>{totalAtrasadas === null ? 'Total de atrasadas no disponible' :
+                            totalAtrasadas === 1 ? '1 actividad atrasada' : `${totalAtrasadas} actividades atrasadas`}</Text>
+                        {!notif ? (
+                            <Text style={styles.alertasTexto}>Configuración de notificaciones no disponible</Text>
+                        ) : !notif.globalEnabled || (!notif.notifyUpcoming && !notif.notifyOverdue) ? (
+                            <View style={styles.alertasConfig}>
+                                <Text style={styles.alertasAvisoTitulo}>Notificaciones desactivadas</Text>
+                                <Text style={styles.alertasAvisoTexto}>Puedes activarlas en Configuración.</Text>
+                                <TouchableOpacity accessibilityRole="button" onPress={() => {
+                                    setResumenAlertasVisible(false);
+                                    navigation.navigate('Notificaciones');
+                                }}>
+                                    <Text style={styles.alertasConfigEnlace}>Abrir configuración de notificaciones</Text>
+                                </TouchableOpacity>
+                            </View>
+                        ) : (
+                            <View style={styles.alertasConfig}>
+                                {notif.notifyUpcoming && (
+                                    <Text style={styles.alertasAvisoTexto}>
+                                        Recordatorios <Text style={styles.alertasAvisoTitulo}>{notif.anticipationMinutes} min antes</Text>
+                                    </Text>
+                                )}
+                                {notif.notifyOverdue && <Text style={styles.alertasAvisoTexto}>Alertas de actividades atrasadas</Text>}
+                                {silencioConfigurado && (
+                                    <Text style={styles.alertasAvisoTexto}>{silencioAhora ? 'Silencio activo' : 'Horario de silencio'} · {notif.silenceStart} a {notif.silenceEnd}</Text>
+                                )}
+                            </View>
+                        )}
+                        {estadoResumen === 'cargando' && <ActivityIndicator accessibilityLabel="Cargando atrasadas" />}
+                        {estadoResumen === 'error' && (
+                            <TouchableOpacity accessibilityRole="button" onPress={abrirResumenAlertas}>
+                                <Text style={styles.alertasTexto}>No se pudo cargar el detalle. Reintentar</Text>
+                            </TouchableOpacity>
+                        )}
+                        {estadoResumen === 'listo' && (
+                            <>
+                            <View style={styles.alertasConteos}>
+                                <Text style={styles.alertasPrioridad}>Prioridad</Text>
+                                {(['high', 'medium', 'low'] as const).map(prioridad => (
+                                    <Text key={prioridad} style={[styles.alertasConteo, {
+                                        color: PRIORITY_PILL[prioridad].fg,
+                                        backgroundColor: PRIORITY_PILL[prioridad].bg,
+                                    }]}>
+                                        {PRIORITY_PILL[prioridad].label} {atrasadasResumen.filter(actividad => actividad.priority === prioridad).length}
+                                    </Text>
+                                ))}
+                            </View>
+                            {atrasadasResumen.length > 0 && (
+                                <ScrollView style={styles.alertasLista} contentContainerStyle={styles.alertasListaContenido}>
+                                    {atrasadasResumen.map((actividad, index) => (
+                                        <View key={actividad.id} style={[styles.alertasTarea, index > 0 && styles.alertasSeparador]}>
+                                            <Ionicons name="time-outline" size={16} color="#0F766E" />
+                                            <Text style={styles.alertasNombre}>{actividad.title}</Text>
+                                        </View>
+                                    ))}
+                                </ScrollView>
+                            )}
+                            </>
+                        )}
+                        <TouchableOpacity accessibilityRole="button" style={styles.alertasIr}
+                            onPress={() => {
+                                setResumenAlertasVisible(false);
+                                irAAtrasadas();
+                            }}>
+                            <Text style={styles.alertasIrTexto}>Ir a atrasadas</Text>
+                            <Ionicons name="arrow-forward" size={16} color="#fff" />
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
 
             <ActividadModal
                 actividad={modalActividad}
@@ -698,6 +845,26 @@ export default function HomeScreen({ navigation, route }: any) {
 
 // ─── StyleSheet ───────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+    alertasFondo: { flex: 1, backgroundColor: '#0F172A66', justifyContent: 'center', padding: 24 },
+    alertasModal: { backgroundColor: '#fff', borderRadius: 18, padding: 18, gap: 12, maxHeight: '90%', width: '100%', maxWidth: 380, alignSelf: 'center', elevation: 8 },
+    alertasConteos: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 9 },
+    alertasConteo: { fontWeight: '700', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 5 },
+    alertasLista: { flexGrow: 0, flexShrink: 1, borderWidth: 1, borderColor: '#B2E8E6', borderRadius: 14, backgroundColor: '#F5FCFC' },
+    alertasListaContenido: { paddingHorizontal: 14 },
+    alertasTarea: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+    alertasSeparador: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#B2E8E6' },
+    alertasNombre: { flex: 1, color: '#0D1B3E', fontWeight: '600' },
+    alertasPrioridad: { color: '#0F172A', fontWeight: '700' },
+    alertasTexto: { color: '#334155' },
+    alertasTotal: { color: '#9A3412', fontWeight: '700', textAlign: 'center' },
+    alertasConfig: { padding: 10, borderRadius: 14, borderWidth: 1, borderColor: '#F59E0B', backgroundColor: '#FEF9E7', gap: 6, alignItems: 'center' },
+    alertasAvisoTitulo: { color: '#C85E02', fontWeight: '700' },
+    alertasAvisoTexto: { color: '#92400E' },
+    alertasConfigEnlace: { color: '#92400E', fontWeight: '700' },
+    alertasTituloRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    alertasTitulo: { flex: 1, fontSize: 20, fontWeight: '800', color: '#0F172A', textAlign: 'center' },
+    alertasIr: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, padding: 12, backgroundColor: '#0F766E', borderRadius: 10 },
+    alertasIrTexto: { color: '#fff', fontWeight: '700' },
 
     tituloRow: {
         paddingHorizontal: 20,
@@ -931,7 +1098,8 @@ const styles = StyleSheet.create({
     metaLinea: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
     // flex: 1 -> el ancho lo da la fila, no el contenido; fontWeight explícito -> se mide igual que se pinta
     metaTexto: { flex: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#64748B' },
-    accionesRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 12 },
+    accionesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 12 },
+    timerDesactivado: { backgroundColor: "#F1F5F9", borderRadius: 8, padding: 8 },
     btnPrimary: {
         backgroundColor: '#1FA9A6',
         flexDirection: 'row', alignItems: 'center', gap: 4,
@@ -945,6 +1113,7 @@ const styles = StyleSheet.create({
     },
     btnSecondaryText: { color: '#555', fontSize: 12, fontWeight: '600' },
     btnDanger: {
+        marginLeft: 'auto',
         backgroundColor: '#FEE2E2', borderRadius: 8,
         padding: 8, alignItems: 'center', justifyContent: 'center',
     },

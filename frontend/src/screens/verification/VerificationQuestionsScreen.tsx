@@ -14,6 +14,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { generateQuestionsFn, evaluateQuestionsFn } from '../../api/verification.api';
+import ActividadCompletadaModal from '../../components/ActividadCompletadaModal';
+import type { XpBreakdown } from '../../api/gamificacion';
+import { confirmarCancelarVerificacion } from './confirmarCancelarVerificacion';
 
 export default function VerificationQuestionsScreen({ route, navigation }: any) {
     const insets = useSafeAreaInsets();
@@ -22,6 +25,7 @@ export default function VerificationQuestionsScreen({ route, navigation }: any) 
     // Estados de carga y flujo
     const [loading, setLoading] = useState(true);
     const [evaluating, setEvaluating] = useState(false);
+    const [resultadoCompletado, setResultadoCompletado] = useState<XpBreakdown | null>();
     
     // Almacén de preguntas (strings planos) y respuestas del usuario
     const [questions, setQuestions] = useState<string[]>([]);
@@ -76,11 +80,7 @@ export default function VerificationQuestionsScreen({ route, navigation }: any) 
                 setEvaluating(false);
 
                 if (result.approved) {
-                    Alert.alert(
-                        '¡Verificación Exitosa! 🎉',
-                        'La IA aprobó tus respuestas. Actividad completada con éxito.',
-                        [{ text: 'Genial', onPress: () => navigation.navigate('Tabs', { screen: 'Home' }) }]
-                    );
+                    setResultadoCompletado(result.xpBreakdown ?? null);
                 } else {
                     Alert.alert(
                         'Verificación Fallida ❌',
@@ -112,10 +112,15 @@ export default function VerificationQuestionsScreen({ route, navigation }: any) 
             style={styles.container} 
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+            <ActividadCompletadaModal resultado={resultadoCompletado} onContinuar={() => {
+                setResultadoCompletado(undefined);
+                navigation.navigate('Tabs', { screen: 'Home' });
+            }} />
             {/* ── Header / Barra de Progreso ── */}
             <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
                 <View style={styles.headerTopRow}>
-                    <TouchableOpacity style={styles.closeBtn} onPress={() => navigation.goBack()}>
+                    <TouchableOpacity style={styles.closeBtn} accessibilityLabel="Cancelar verificación" disabled={evaluating}
+                        onPress={() => confirmarCancelarVerificacion(() => navigation.navigate('Tabs', { screen: 'Home' }))}>
                         <Ionicons name="close" size={24} color="#64748B" />
                     </TouchableOpacity>
                     <Text style={styles.headerTitle}>Preguntas con IA</Text>

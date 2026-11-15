@@ -28,7 +28,7 @@ import {
 } from '../../api/notifications';
 
 // Regex simple HH:mm
-const HORA_RE = /^\d{2}:\d{2}$/;
+const HORA_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 // "22:00" -> "10:00 p. m."
 const formatoHora = (h: string): string => {
@@ -50,7 +50,7 @@ const textoAnticipacion = (min: number): string => {
 };
 
 // Etiqueta corta de los botones rápidos: "15 min antes" / "1 hora antes"
-const etiquetaPreset = (v: number): string => (v === 60 ? '1 hora antes' : `${v} min antes`);
+const etiquetaPreset = (v: number): string => `${textoAnticipacion(v)} antes`;
 
 export default function NotificacionesScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
@@ -175,14 +175,29 @@ export default function NotificacionesScreen({ navigation }: any) {
     }
     if (silencioActivo && (!validarHora(silenceStart) || !validarHora(silenceEnd))) {
       setAbrirSilencio(true);
-      return 'Usa el formato HH:mm para el horario de silencio (ej. 22:00)';
+      return 'Escribe horas válidas en formato de 24 horas, como 22:00 o 07:00.';
+    }
+    if (silencioActivo && silenceStart === silenceEnd) {
+      setAbrirSilencio(true);
+      return 'Elige horas distintas para iniciar y terminar el silencio.';
     }
     return null;
   };
 
-  const guardar = async () => {
+  const guardar = async (confirmoCruce = false) => {
     const errorMsg = validarCampos();
     if (errorMsg) { Alert.alert('Error', errorMsg); return; }
+    if (!confirmoCruce && notif.globalEnabled && silencioActivo && silenceEnd < silenceStart) {
+      Alert.alert(
+        '¿Silenciar hasta el día siguiente?',
+        `No recibirás avisos desde las ${formatoHora(silenceStart)} hasta las ${formatoHora(silenceEnd)} del día siguiente.`,
+        [
+          { text: 'Corregir horario', style: 'cancel', onPress: () => setAbrirSilencio(true) },
+          { text: 'Guardar horario', onPress: () => void guardar(true) },
+        ],
+      );
+      return;
+    }
 
     const minutos = parseInt(anticipacion, 10);
     setSaving(true);
@@ -237,6 +252,7 @@ export default function NotificacionesScreen({ navigation }: any) {
       style={{ flex: 1, backgroundColor: '#E8FFFF' }}
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -301,10 +317,10 @@ export default function NotificacionesScreen({ navigation }: any) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.switchLabel, disabled && styles.textDisabled]}>
-                Actividades próximas
+                Avisarme antes de una actividad
               </Text>
               <Text style={styles.itemDesc}>
-                Avisarme antes de que comience una actividad
+                Recibe un recordatorio cuando se acerque la hora de empezar.
               </Text>
             </View>
             <Switch
@@ -324,10 +340,10 @@ export default function NotificacionesScreen({ navigation }: any) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.switchLabel, disabled && styles.textDisabled]}>
-                Actividades atrasadas
+                Avisarme si una actividad se atrasa
               </Text>
               <Text style={styles.itemDesc}>
-                Avisarme cuando una actividad se venció
+                Recibe un aviso cuando pase la hora de una actividad pendiente.
               </Text>
             </View>
             <Switch
@@ -344,7 +360,7 @@ export default function NotificacionesScreen({ navigation }: any) {
 
         {notif.globalEnabled && notif.notifyUpcoming && (
           <Collapsible
-            titulo="Anticipación"
+            titulo="Cuándo avisarme"
             resumen={`Avisarme ${textoAnticipacion(minutosAnt)} antes`}
             info={{
               titulo: 'Anticipación',
@@ -360,10 +376,7 @@ export default function NotificacionesScreen({ navigation }: any) {
                   <Ionicons name="hourglass-outline" size={20} color="#1FA9A6" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.switchLabel}>Avisarme antes de cada actividad</Text>
-                  <Text style={styles.itemDesc}>
-                    Te aviso {textoAnticipacion(minutosAnt)} antes de que empiece
-                  </Text>
+                  <Text style={styles.switchLabel}>Elige cuánto tiempo antes</Text>
                 </View>
                 <View style={styles.anticipacionInputWrapper}>
                   <TextInput
@@ -422,7 +435,7 @@ export default function NotificacionesScreen({ navigation }: any) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.switchLabel, disabled && styles.textDisabled]}>
-                Silenciar durante la noche
+                Silenciar en el horario que elijas
               </Text>
               <Text style={styles.itemDesc}>
                 {textoSilencio
@@ -456,7 +469,7 @@ export default function NotificacionesScreen({ navigation }: any) {
                   editable={!saving}
                 />
                 {silenceStart.length > 0 && !validarHora(silenceStart) && (
-                  <Text style={styles.horaError}>Formato HH:mm</Text>
+                  <Text style={styles.horaError}>Escribe una hora como 22:00.</Text>
                 )}
               </View>
               <View style={styles.horaSeparador}>
@@ -477,7 +490,7 @@ export default function NotificacionesScreen({ navigation }: any) {
                   editable={!saving}
                 />
                 {silenceEnd.length > 0 && !validarHora(silenceEnd) && (
-                  <Text style={styles.horaError}>Formato HH:mm</Text>
+                  <Text style={styles.horaError}>Escribe una hora como 07:00.</Text>
                 )}
               </View>
             </View>
@@ -487,7 +500,7 @@ export default function NotificacionesScreen({ navigation }: any) {
 
         <TouchableOpacity
           style={[styles.btnGuardar, saving && { opacity: 0.6 }]}
-          onPress={guardar}
+          onPress={() => void guardar()}
           disabled={saving}
         >
           {saving ? (

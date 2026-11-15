@@ -6,8 +6,10 @@ import {
   StyleSheet,
   ScrollView,
   Switch,
+  Modal,
+  PanResponder,
 } from "react-native";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +20,8 @@ import {
   PRIORIDADES,
   TIMER_TYPES,
   VERIFICACIONES,
+  PRIORITY_CONFIG,
+  VERIFICACION_LABEL,
 } from "./constants/actividades.cons";
 import { Actividad } from "../../types/actividades.types";
 import ConfirmarBloqueoModal from "./ConfirmarBloqueoModal";
@@ -26,6 +30,7 @@ interface ActividadFormScreenProps {
   navigation: any;
   // Modo edición: se pasa la actividad existente; modo creación: undefined
   actividadInicial?: Actividad;
+  mostrarTicketAlEditar?: boolean;
   // Textos del header
   headerTitulo: string;
   headerCaption: string;
@@ -40,6 +45,7 @@ interface ActividadFormScreenProps {
 export default function ActividadFormScreen({
   navigation,
   actividadInicial,
+  mostrarTicketAlEditar = false,
   headerTitulo,
   headerCaption,
   labelGuardar,
@@ -50,6 +56,9 @@ export default function ActividadFormScreen({
   const [mostrarFecha, setMostrarFecha] = useState(false);
   const [mostrarHora, setMostrarHora] = useState(false);
   const [mostrarConfirmBloqueo, setMostrarConfirmBloqueo] = useState(false);
+  const [ticket, setTicket] = useState<Actividad | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const guardado = useRef(false);
   const {
     pasoActual,
     errors,
@@ -84,6 +93,29 @@ export default function ActividadFormScreen({
     handleAtras,
     handleGuardar,
   } = useActividadForm(actividadInicial);
+
+  const gesto = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+      !guardando && Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(dy) * 1.6,
+    onPanResponderRelease: (_, { dx }) => {
+      if (dx < -55 && pasoActual < 3) handleSiguiente();
+      if (dx > 55 && pasoActual > 1) handleAtras();
+    },
+  }), [guardando, pasoActual, handleSiguiente, handleAtras]);
+
+  const guardar = async () => {
+    if (guardando || guardado.current) return;
+    setGuardando(true);
+    try {
+      const resultado = await handleGuardar();
+      if (!resultado) return;
+      guardado.current = true;
+      if (actividadInicial && !mostrarTicketAlEditar) onGuardadoExitoso(resultado, navigation);
+      else setTicket(resultado);
+    } finally {
+      setGuardando(false);
+    }
+  };
 
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
@@ -137,6 +169,7 @@ export default function ActividadFormScreen({
         </View>
       </View>
 
+      <View style={{ flex: 1 }} {...gesto.panHandlers}>
       <ScrollView
         style={{ flex: 1, backgroundColor: "#E8FFFF" }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
@@ -217,11 +250,11 @@ export default function ActividadFormScreen({
           {/* Paso 1: Información y detalles */}
           {pasoActual === 1 && (
             <View>
-              <Text style={styles.label}>Nombre</Text>
+              <Text style={styles.label}>Nombre *</Text>
               <View
                 style={[
                   styles.inputWrapper,
-                  errors.titulo && styles.inputError,
+                  (errors.titulo || errors.tituloCorto || errors.tituloLargo) && styles.inputError,
                 ]}
               >
                 <TextInput
@@ -243,6 +276,7 @@ export default function ActividadFormScreen({
               >
                 {titulo.length}/60
               </Text>
+              {errors.titulo && <Text style={styles.errorInline}>Escribe el nombre de la actividad.</Text>}
               {errors.tituloCorto && (
                 <Text style={styles.errorInline}>
                   ⚠️ El nombre debe tener al menos 3 caracteres
@@ -290,7 +324,8 @@ export default function ActividadFormScreen({
                 {descripcion.length}/200
               </Text>
 
-              <Text style={styles.label}>Categoría</Text>
+              <Text style={styles.label}>Categoría *</Text>
+              {errors.categoria && <Text style={styles.errorInline}>Selecciona una categoría.</Text>}
               <View style={[styles.chipRow, errors.categoria && styles.chipRowError]}>
                 {CATEGORIAS.map((c) => (
                   <TouchableOpacity
@@ -325,7 +360,7 @@ export default function ActividadFormScreen({
             <View>
               <View style={styles.rowDos}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.labelNaranja}>Fecha inicio</Text>
+                  <Text style={styles.labelNaranja}>Fecha de inicio *</Text>
                   <TouchableOpacity
                     style={[
                       styles.inputWrapper,
@@ -340,7 +375,7 @@ export default function ActividadFormScreen({
                   </TouchableOpacity>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.labelNaranja}>Hora</Text>
+                  <Text style={styles.labelNaranja}>Hora *</Text>
                   <TouchableOpacity
                     style={[
                       styles.inputWrapper,
@@ -379,7 +414,7 @@ export default function ActividadFormScreen({
                 </Text>
               )}
 
-              <Text style={styles.labelNaranja}>Duración estimada (min)</Text>
+              <Text style={styles.labelNaranja}>Duración estimada (min) *</Text>
               <View
                 style={[
                   styles.inputWrapper,
@@ -396,6 +431,7 @@ export default function ActividadFormScreen({
                 />
               </View>
 
+              {errors.duracion && <Text style={styles.errorInline}>Ingresa un número entero entre 1 y 1440 minutos.</Text>}
               <Text style={styles.label}>Tipo de timer</Text>
               <View style={styles.chipRow}>
                 {TIMER_TYPES.map((t) => (
@@ -625,17 +661,72 @@ export default function ActividadFormScreen({
               <TouchableOpacity
                 style={styles.btnPrimario}
                 onPress={async () => {
-                  const resultado = await handleGuardar();
-                  if (resultado) onGuardadoExitoso(resultado, navigation);
+                  await guardar();
                 }}
+                disabled={guardando}
               >
                 <Text style={styles.btnPrimarioText}>{labelGuardar}</Text>
                 <Ionicons name={iconoGuardar} size={16} color="#fff" />
               </TouchableOpacity>
             )}
           </View>
+          {pasoActual > 1 && <Text style={styles.leyendaDeslizar}>Desliza para Flexibilidad</Text>}
         </View>
       </ScrollView>
+      </View>
+      <Modal visible={!!ticket} transparent animationType="fade"
+        onRequestClose={() => { if (ticket) onGuardadoExitoso(ticket, navigation); }}>
+        {ticket && (
+          <View style={styles.ticketFondo}>
+            <View style={styles.ticket} accessibilityViewIsModal>
+              <Ionicons name="checkmark-circle" size={38} color="#0F766E" />
+              <Text style={styles.ticketTitulo}>{actividadInicial ? "Actividad actualizada" : "Actividad agregada"}</Text>
+              <Text style={styles.ticketNombre}>{ticket.title}</Text>
+              <View style={styles.ticketDetalle}>
+                {[
+                  ["Prioridad", PRIORITY_CONFIG[ticket.priority].label],
+                  ["Verificación", VERIFICACION_LABEL[ticket.verificationMethod]],
+                  ["Fecha y hora", new Date(ticket.startDatetime).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })],
+                  ["Duración", `${ticket.estimatedDuration} min`],
+                  ["Bloqueo de apps", ticket.blockedAppsEnabled ? "Activado" : "Desactivado"],
+                  ["Temporizador", TIMER_TYPES.find(tipo => tipo.value === ticket.timerType)?.label ?? "Sin timer"],
+                ].map(([label, value]) => (
+                  <View key={label} style={styles.ticketFila}>
+                    <Text style={styles.ticketEtiqueta}>{label}</Text>
+                    <Text style={styles.ticketValor}>{value}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.ticketAcciones}>
+                <TouchableOpacity accessibilityRole="button" style={[styles.btnPrimario, styles.ticketEditar]}
+                  onPress={() => {
+                    if (actividadInicial) {
+                      guardado.current = false;
+                      setTicket(null);
+                      return;
+                    }
+                    navigation.navigate("Tabs", {
+                      screen: "Home",
+                      params: {
+                        screen: "EditarActividad",
+                        params: { actividad: ticket, mostrarTicketAlEditar: true },
+                        initial: false,
+                      },
+                    });
+                  }}>
+                  <Ionicons name="create-outline" size={16} color="#0F766E" />
+                  <Text style={[styles.btnPrimarioText, styles.ticketEditarTexto]}>Editar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" style={styles.btnPrimario}
+                  onPress={() => onGuardadoExitoso(ticket, navigation)}>
+                  <Text style={styles.btnPrimarioText}>Continuar</Text>
+                  <Ionicons name="arrow-forward" size={16} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+      </Modal>
       <ConfirmarBloqueoModal
         visible={mostrarConfirmBloqueo}
         inicio={fechaHora}
@@ -655,6 +746,18 @@ export default function ActividadFormScreen({
 }
 
 const styles = StyleSheet.create({
+  leyendaDeslizar: { color: "#475569", textAlign: "center", marginTop: 14 },
+  ticketAcciones: { flexDirection: "row", alignSelf: "stretch", gap: 8 },
+  ticketEditar: { backgroundColor: "transparent", borderWidth: 1, borderColor: "#1FA9A6" },
+  ticketEditarTexto: { color: "#0F766E" },
+  ticketFondo: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#0F172A66" },
+  ticket: { width: "100%", maxWidth: 380, alignSelf: "center", alignItems: "center", backgroundColor: "#fff", borderRadius: 18, padding: 20, gap: 10 },
+  ticketTitulo: { color: "#0D1B3E", fontWeight: "800", fontSize: 22 },
+  ticketNombre: { color: "#0F766E", fontWeight: "700", fontSize: 16, textAlign: "center" },
+  ticketDetalle: { width: "100%", borderTopWidth: 1, borderStyle: "dashed", borderColor: "#B2E8E6", paddingVertical: 8 },
+  ticketFila: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 5 },
+  ticketEtiqueta: { color: "#475569" },
+  ticketValor: { flex: 1, textAlign: "right", color: "#0D1B3E", fontWeight: "600" },
   headerCard: {
     backgroundColor: "#fff",
     paddingHorizontal: 16,
