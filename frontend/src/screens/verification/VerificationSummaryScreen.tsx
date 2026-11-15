@@ -15,6 +15,12 @@ import { manualUnlockFn } from '../../api/verification.api';
 import { useConfigStore } from '../../store/configStore';
 import { CommonActions } from '@react-navigation/native';
 import { updateActividad } from '../../api/actividades';
+import InfoTooltip from '../actividad/components/infotooltip';
+const MODO_INFO: Record<string, string> = {
+    flexible: 'Sin restricciones estrictas. Puedes omitir la verificación con el desbloqueo manual, sin espera.',
+    normal: 'Balance entre flexibilidad y disciplina. Omitir la verificación te hace esperar 5 minutos y la actividad no suma XP.',
+    strict: 'Cumplimiento estricto: se piden foto y preguntas en todas las actividades. Omitir la verificación te hace esperar 10 minutos y no suma XP.',
+};
 
 // Helper para formatear duración idéntico al HomeScreen
 const duracionLabel = (minutos: number): string => {
@@ -206,11 +212,18 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                         </View>
 
                         {/* Badge de Modo Estricto */}
-                        <View style={styles.modoEstrictoBadge}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <View style={styles.modoEstrictoBadge}>
                             <Text style={styles.modoEstrictoText}>
                                 Modo {actividad.routineMode === 'strict' ? 'Estricto' : 
                                       actividad.routineMode === 'normal' ? 'Normal' : 'Flexible'}
                             </Text>
+                        </View>
+                            <InfoTooltip
+                                titulo={`Modo ${actividad.routineMode === 'strict' ? 'Estricto' : actividad.routineMode === 'normal' ? 'Normal' : 'Flexible'}`}
+                                descripcion={MODO_INFO[actividad.routineMode] ?? MODO_INFO.normal}
+                                color="#fff"
+                            />
                         </View>
                     </View>
 
@@ -253,7 +266,12 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                         {/* Separador del Pomodoro */}
                         <View style={styles.dividerContainer}>
                             <View style={styles.dividerLine} />
-                            <Text style={styles.dividerText}>¿Necesitas más control? Activa el Pomodoro.</Text>
+                            <Text style={[styles.dividerText, { marginRight: 6 }]}>¿Necesitas más control? Activa el Pomodoro.</Text>
+                            <InfoTooltip
+                                titulo="Pomodoro"
+                                descripcion="Alterna bloques de trabajo (25 min) con descansos cortos (5 min). Tras 4 ciclos hay un descanso largo. Ayuda a mantener la concentración."
+                                style={{ marginRight: 12 }}
+                            />
                             <View style={styles.dividerLine} />
                         </View>
 
@@ -285,7 +303,13 @@ export default function VerificationSummaryScreen({ route, navigation }: any) {
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.btnDesbloqueo} onPress={handleDesbloqueoManual}>
-                    <Text style={styles.btnDesbloqueoText}>Desbloqueo Manual</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={styles.btnDesbloqueoText}>Desbloqueo Manual</Text>
+                        <InfoTooltip
+                            titulo="Desbloqueo manual"
+                            descripcion="Te deja omitir la verificación. Según tu modo de rutina esperarás unos minutos con las apps bloqueadas y la actividad no sumará XP."
+                        />
+                    </View>
                 </TouchableOpacity>
             </View>
         </View>

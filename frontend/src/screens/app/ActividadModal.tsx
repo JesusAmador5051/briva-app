@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Actividad } from '../../types/actividades.types';
-import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
+import { CATEGORIA_LABEL, getStatusConfig, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
 
 const horaLabel = (isoString: string) => {
     const d = new Date(isoString);
@@ -41,7 +41,7 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
 
     if (!actividad) return null;
 
-    const status = STATUS_CONFIG[actividad.status];
+    const status = getStatusConfig(actividad.status);
     const prio = PRIORITY_CONFIG[actividad.priority];
 
     const handleEliminar = async () => {
@@ -68,7 +68,8 @@ export default function ActividadModal({ actividad, visible, onClose, onEliminar
                     <View style={styles.modalHeader}>
                         <View style={{ flex: 1 }}>
                             <Text style={styles.modalTitulo}>{actividad.title}</Text>
-                            <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+                            <View style={[styles.statusBadge, { backgroundColor: status.bg, flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+                                <Ionicons name={status.icon as any} size={12} color={status.color} />
                                 <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
                             </View>
                         </View>

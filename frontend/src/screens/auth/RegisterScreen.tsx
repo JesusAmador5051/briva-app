@@ -129,7 +129,7 @@ export default function RegisterScreen({ navigation }: any) {
               value={name}
               onChangeText={(text) => { setName(text); clearFieldError('name'); }}
               keyboardType="default"
-              autoCapitalize="none"
+              autoCapitalize="words"
             />
           </View>
           {fieldErrors.name && <Text style={styles.fieldErrorText}>{fieldErrors.name}</Text>}
@@ -177,7 +177,7 @@ export default function RegisterScreen({ navigation }: any) {
             onPress={handleRegister}
             disabled={loading}
           >
-            <Text style={styles.buttonText}>{loading ? 'Entrando...' : 'Entrar'}</Text>
+            <Text style={styles.buttonText}>{loading ? 'Registrando...' : 'Registrarse'}</Text>
           </TouchableOpacity>
 
 
@@ -185,7 +185,7 @@ export default function RegisterScreen({ navigation }: any) {
           <Text style={styles.linkText}>
             ¿Ya tienes una cuenta?{' '}
             <Text style={styles.link} onPress={() => navigation.navigate('Login')}>
-              Inicia sesion
+              Inicia sesión
             </Text>
           </Text>
         </View>

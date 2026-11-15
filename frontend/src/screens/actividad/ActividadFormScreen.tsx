@@ -21,6 +21,7 @@ import {
 } from "./constants/actividades.cons";
 import { Actividad } from "../../types/actividades.types";
 import ConfirmarBloqueoModal from "./ConfirmarBloqueoModal";
+import InfoTooltip from "./components/infotooltip";
 interface ActividadFormScreenProps {
   navigation: any;
   // Modo edición: se pasa la actividad existente; modo creación: undefined
@@ -181,15 +182,14 @@ export default function ActividadFormScreen({
 
           <View style={styles.separador} />
 
-          {/* Headers de sección */}
           {pasoActual === 1 && (
             <View style={styles.seccionHeader}>
               <Text style={styles.seccionTitulo}>
-                <Text style={styles.seccionNegro}>Informacion y </Text>
+                <Text style={styles.seccionNegro}>Información y </Text>
                 <Text style={styles.seccionTeal}>detalles</Text>
               </Text>
               <Text style={styles.seccionSub}>
-                ¿Que es lo que quieres lograr?
+                ¿Qué es lo que quieres lograr?
               </Text>
             </View>
           )}
@@ -208,7 +208,7 @@ export default function ActividadFormScreen({
             <View style={styles.seccionHeader}>
               <Text style={styles.seccionTitulo}>
                 <Text style={styles.seccionNegro}>Prioridad y </Text>
-                <Text style={styles.seccionTeal}>Verificacion</Text>
+                <Text style={styles.seccionTeal}>Verificación</Text>
               </Text>
               <Text style={styles.seccionSub}>¿Qué tan importante es?</Text>
             </View>
@@ -290,46 +290,32 @@ export default function ActividadFormScreen({
                 {descripcion.length}/200
               </Text>
 
-              <Text style={styles.label}>Categoria</Text>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  errors.categoria && styles.inputError,
-                ]}
-              >
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{ flex: 1 }}
-                >
-                  <View style={{ flexDirection: "row", gap: 8, padding: 8 }}>
-                    {CATEGORIAS.map((c) => (
-                      <TouchableOpacity
-                        key={c.value}
-                        onPress={() => setCategoria(c.value)}
-                        style={[
-                          styles.chipInline,
-                          categoria === c.value && styles.chipInlineActivo,
-                        ]}
-                      >
-                        <Ionicons
-                          name={c.icon}
-                          size={14}
-                          color={categoria === c.value ? "#1FA9A6" : "#666"}
-                        />
-                        <Text
-                          style={[
-                            styles.chipInlineText,
-                            categoria === c.value &&
-                            styles.chipInlineTextActivo,
-                          ]}
-                        >
-                          {c.label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </ScrollView>
+              <Text style={styles.label}>Categoría</Text>
+              <View style={[styles.chipRow, errors.categoria && styles.chipRowError]}>
+                {CATEGORIAS.map((c) => (
+                  <TouchableOpacity
+                    key={c.value}
+                    onPress={() => setCategoria(c.value)}
+                    style={[
+                      styles.chipInline,
+                      categoria === c.value && styles.chipInlineActivo,
+                    ]}
+                  >
+                    <Ionicons
+                      name={c.icon}
+                      size={14}
+                      color={categoria === c.value ? "#1FA9A6" : "#666"}
+                    />
+                    <Text
+                      style={[
+                        styles.chipInlineText,
+                        categoria === c.value && styles.chipInlineTextActivo,
+                      ]}
+                    >
+                      {c.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
           )}
@@ -421,7 +407,12 @@ export default function ActividadFormScreen({
                       timerType === t.value && styles.chipActivo,
                     ]}
                   >
-                    <Text style={{ marginRight: 4 }}>{t.icon}</Text>
+                    <Ionicons
+                      name={t.icon}
+                      size={16}
+                      color={timerType === t.value ? "#1FA9A6" : "#666"}
+                      style={{ marginRight: 4 }}
+                    />
                     <Text
                       style={[
                         styles.chipText,
@@ -436,9 +427,15 @@ export default function ActividadFormScreen({
 
               {timerType === "pomodoro" && (
                 <View style={styles.pomoBox}>
-                  <Text style={styles.pomoTitle}>
-                    ⚙️ Configuración Pomodoro
-                  </Text>
+                  <View style={[styles.infoRow, { marginBottom: 10 }]}>
+                    <Text style={[styles.pomoTitle, { marginBottom: 0 }]}>
+                      ⚙️ Configuración Pomodoro
+                    </Text>
+                    <InfoTooltip
+                      titulo="Pomodoro"
+                      descripcion="Alterna bloques de trabajo con descansos cortos. Después de varios ciclos haces un descanso largo. Ayuda a mantener la concentración."
+                    />
+                  </View>
                   <View style={styles.rowDos}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.label}>Trabajo (min)</Text>
@@ -512,10 +509,7 @@ export default function ActividadFormScreen({
                     <Text
                       style={[
                         styles.chipText,
-                        prioridad === p.value && {
-                          color: p.color,
-                          fontWeight: "700",
-                        },
+                        prioridad === p.value && { color: p.color },
                       ]}
                     >
                       {p.label}
@@ -524,7 +518,13 @@ export default function ActividadFormScreen({
                 ))}
               </View>
 
-              <Text style={styles.label}>Verificacion</Text>
+              <View style={[styles.infoRow, { marginBottom: 5 }]}>
+                <Text style={[styles.label, { marginBottom: 0 }]}>Verificación</Text>
+                <InfoTooltip
+                  titulo="Verificación"
+                  descripcion="Es la forma de comprobar que terminaste la actividad: con una foto, con preguntas generadas por IA o con ambas. En modo estricto siempre se piden ambas."
+                />
+              </View>
 
               {isStrict && (
                 <View style={styles.strictBanner}>
@@ -747,6 +747,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#e8f7f7",
     marginVertical: 14,
   },
+  infoRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   seccionHeader: { marginBottom: 18 },
   seccionTitulo: { fontSize: 18, fontWeight: "700", lineHeight: 24 },
   seccionNegro: { color: "#0D1B3E" },
@@ -794,15 +795,24 @@ const styles = StyleSheet.create({
   },
   rowDos: { flexDirection: "row", gap: 10 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
+  chipRowError: {
+    borderWidth: 1.5,
+    borderColor: "#FF9E85",
+    backgroundColor: "#FEF2F2",
+    borderRadius: 10,
+    padding: 6,
+  },
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: "#d0eef0",
     backgroundColor: "#fff",
+    flexShrink: 0,
   },
   chipActivo: { borderColor: "#1FA9A6", backgroundColor: "#e6f7f7" },
   chipStrictActivo: { borderColor: "#993C1D", backgroundColor: "#FAECE7" },
@@ -811,23 +821,26 @@ const styles = StyleSheet.create({
     backgroundColor: "#f5f5f5",
     opacity: 0.5,
   },
-  chipText: { fontSize: 13, color: "#666" },
-  chipTextActivo: { color: "#1FA9A6", fontWeight: "700" },
-  chipTextStrict: { color: "#993C1D", fontWeight: "700" },
+  chipText: { fontSize: 13, lineHeight: 18, color: "#666", fontWeight: "600", paddingRight: 6, flexShrink: 0 },
+  chipTextActivo: { color: "#1FA9A6" },
+  chipTextStrict: { color: "#993C1D" },
   chipTextBloqueado: { color: "#bbb" },
   chipInline: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 14,
+    gap: 4,
+    paddingLeft: 12,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: "#d0eef0",
     backgroundColor: "#f7fdfd",
+    flexShrink: 0,
   },
   chipInlineActivo: { borderColor: "#1FA9A6", backgroundColor: "#e6f7f7" },
-  chipInlineText: { fontSize: 12, color: "#666" },
-  chipInlineTextActivo: { color: "#1FA9A6", fontWeight: "700" },
+  chipInlineText: { fontSize: 12, lineHeight: 16, color: "#666", fontWeight: "600", paddingRight: 6, flexShrink: 0 },
+  chipInlineTextActivo: { color: "#1FA9A6" },
   strictBanner: {
     flexDirection: "row",
     alignItems: "center",

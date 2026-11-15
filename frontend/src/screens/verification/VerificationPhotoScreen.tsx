@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -7,53 +7,241 @@ import {
     Image,
     Alert,
     ScrollView,
-    ActivityIndicator
+    ActivityIndicator,
+    useWindowDimensions
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { evaluatePhotoFn } from '../../api/verification.api';
+import { guardarCapturaPendiente, type Captura } from './capturaPendiente';
 
 const MOTIVO_POR_DEFECTO =
     'La IA no pudo identificar la evidencia de la actividad en la foto.';
 
+function posicionInicial({ width, height }: Captura) {
+    return {
+        x: (width - Math.min(width, Math.floor(height * 4 / 3))) / 2,
+        y: (height - Math.min(height, Math.floor(width * 3 / 4))) / 2,
+    };
+}
+
 export default function VerificationPhotoScreen({ navigation, route }: any) {
     const insets = useSafeAreaInsets();
+    const cameraRef = useRef<CameraView>(null);
+    const [permiso, solicitarPermiso] = useCameraPermissions();
+    const [camaraVisible, setCamaraVisible] = useState(false);
+    const [camaraLista, setCamaraLista] = useState(false);
+    const capturando = useRef(false);
     const actividad = route?.params?.actividad;
+    const { width: anchoPantalla } = useWindowDimensions();
 
     const [fotoUri, setFotoUri] = useState<string | null>(null);
+    const [captura, setCaptura] = useState<Captura | null>(null);
+    const [posicion, setPosicion] = useState({ x: 0, y: 0 });
+    const registroVistaPrevia = useRef<Promise<void>>(Promise.resolve());
+    const arrastre = useRef({ x: 0, y: 0, pageX: 0, pageY: 0 });
+    const [procesando, setProcesando] = useState(false);
     const [evaluating, setEvaluating] = useState(false);
+
+    const prepararRecorte = (foto: Captura) => {
+        if (foto.width < 2 || foto.height < 2 || !foto.width || !foto.height) {
+            void guardarCapturaPendiente(null);
+            Alert.alert('No se pudo abrir la foto', 'Toma otra foto para reintentar.');
+            return;
+        }
+        setPosicion(posicionInicial(foto));
+        setCaptura(foto);
+    };
 
     // Si hay valor, la última foto fue rechazada y mostramos la tarjeta con el motivo
     const [rechazo, setRechazo] = useState<{ motivo: string } | null>(null);
+
+    // Foto recuperada tras un reinicio del proceso (la envía AppNavigator)
+    useEffect(() => {
+        const pendiente = route?.params?.fotoPendiente;
+        if (pendiente) {
+            prepararRecorte(pendiente);
+        }
+    }, [route?.params?.fotoPendiente]);
 
     const esModoAmbos =
         actividad?.verificationMethod === 'both' || actividad?.verificationMethod === 'BOTH';
 
     const abrirCamara = async () => {
-        const { status } = await ImagePicker.requestCameraPermissionsAsync();
-
-        if (status !== 'granted') {
-            Alert.alert('Permiso requerido', 'Necesitamos acceso a tu cámara para validar la evidencia.');
-            return;
-        }
-
-        const resultado = await ImagePicker.launchCameraAsync({
-            mediaTypes: 'images',
-            allowsEditing: true,
-            aspect: [4, 3],
-            // Antes estaba en 0.1: esa calidad tan baja puede causar rechazos de la IA.
-            // El ImageManipulator ya reduce el tamaño antes de enviar.
-            quality: 0.7,
-            base64: false,
-        });
-
-        if (!resultado.canceled && resultado.assets && resultado.assets.length > 0) {
-            setFotoUri(resultado.assets[0].uri);
-            setRechazo(null); // foto nueva = se limpia el rechazo anterior
+        try {
+            const acceso = permiso?.granted ? permiso : await solicitarPermiso();
+            if (!acceso.granted) {
+                Alert.alert('Permiso requerido', 'Permite el acceso a la cámara o elige una foto de la galería.');
+                return;
+            }
+            setCamaraLista(false);
+            setCamaraVisible(true);
+        } catch {
+            Alert.alert('No se pudo abrir la cámara', 'Vuelve a intentarlo.');
         }
     };
+
+    const obtenerFoto = async (origen: 'camara' | 'galeria') => {
+        if (capturando.current || (origen === 'camara' && !camaraLista)) return;
+        capturando.current = true;
+        setProcesando(true);
+        try {
+            await guardarCapturaPendiente({
+                actividad,
+                etapa: origen === 'camara' ? 'Cámara abierta' : 'Galería abierta',
+            });
+
+            let foto;
+            if (origen === 'camara') {
+                foto = await cameraRef.current?.takePictureAsync({ quality: 0.85 });
+                if (!foto) throw new Error('La cámara no devolvió una foto');
+            } else {
+                const resultado = await ImagePicker.launchImageLibraryAsync({
+                    mediaTypes: 'images',
+                    allowsEditing: false,
+                    quality: 1,
+                });
+                foto = resultado.assets?.[0];
+            }
+
+            if (!foto) {
+                await guardarCapturaPendiente(null);
+                return;
+            }
+
+            const { uri, width, height } = foto;
+            const captura = { uri, width, height };
+            await guardarCapturaPendiente({ actividad, foto: captura, etapa: 'Foto recibida' });
+            setCamaraVisible(false);
+            prepararRecorte(captura);
+        } catch (error) {
+            await guardarCapturaPendiente(null);
+            console.warn('No se pudo obtener la foto:', error);
+            Alert.alert('No se pudo obtener la foto', 'Puedes volver a intentarlo.');
+        } finally {
+            capturando.current = false;
+            setProcesando(false);
+        }
+    };
+
+    if (camaraVisible) {
+        return (
+            <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: '#000' }}>
+                <CameraView
+                    ref={cameraRef}
+                    style={{ flex: 1 }}
+                    facing="back"
+                    onCameraReady={() => setCamaraLista(true)}
+                    onMountError={({ message }) => {
+                        console.warn('Error al iniciar la cámara:', message);
+                        setCamaraVisible(false);
+                        Alert.alert('No se pudo iniciar la cámara', 'Vuelve a intentarlo o elige una foto de la galería.');
+                    }}
+                />
+                <View style={[styles.botones, { padding: 16, paddingBottom: insets.bottom + 16 }]}>
+                    <TouchableOpacity style={styles.btnSecundario} disabled={procesando} onPress={() => setCamaraVisible(false)}>
+                        <Text style={styles.btnSecundarioText}>Cancelar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.btnPrimario, (!camaraLista || procesando) && styles.btnDisabled]}
+                        disabled={!camaraLista || procesando}
+                        onPress={() => obtenerFoto('camara')}
+                    >
+                        {procesando ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimarioText}>Tomar foto</Text>}
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    }
+
+    if (captura) {
+        const escala = Math.min((anchoPantalla - 32) / captura.width, 360 / captura.height);
+        const width = Math.min(captura.width, Math.floor(captura.height * 4 / 3));
+        const height = Math.min(captura.height, Math.floor(captura.width * 3 / 4));
+
+        const cerrarRecorte = async () => {
+            setCaptura(null);
+            await registroVistaPrevia.current;
+            await guardarCapturaPendiente(null);
+        };
+
+        const confirmarRecorte = async () => {
+            setProcesando(true);
+            try {
+                const foto = await ImageManipulator.manipulateAsync(captura.uri, [
+                    { crop: { originX: Math.round(posicion.x), originY: Math.round(posicion.y), width, height } },
+                    { resize: { width: Math.min(width, 800) } },
+                ], { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG });
+                setFotoUri(foto.uri);
+                setRechazo(null);
+                await cerrarRecorte();
+            } catch (error) {
+                console.warn('Error al recortar la evidencia:', error);
+                Alert.alert('No se pudo recortar la foto', 'Inténtalo de nuevo o toma otra foto.');
+            } finally {
+                setProcesando(false);
+            }
+        };
+
+        return (
+            <View style={{ flex: 1, padding: 16, paddingTop: insets.top + 16, backgroundColor: '#E8FFFF', gap: 16 }}>
+                <Text style={styles.headerTitulo}>Recortar foto</Text>
+                <Text>Desliza el marco para encuadrar la evidencia.</Text>
+                <View
+                    style={{ width: captura.width * escala, height: captura.height * escala, alignSelf: 'center' }}
+                    onStartShouldSetResponder={() => !procesando}
+                    onResponderGrant={({ nativeEvent }) => {
+                        arrastre.current = { ...posicion, pageX: nativeEvent.pageX, pageY: nativeEvent.pageY };
+                    }}
+                    onResponderMove={({ nativeEvent }) => {
+                        const { x, y, pageX, pageY } = arrastre.current;
+                        setPosicion({
+                            x: Math.max(0, Math.min(captura.width - width, x + (nativeEvent.pageX - pageX) / escala)),
+                            y: Math.max(0, Math.min(captura.height - height, y + (nativeEvent.pageY - pageY) / escala)),
+                        });
+                    }}
+                >
+                    <Image
+                        source={{ uri: captura.uri }}
+                        style={styles.fotoPreview}
+                        resizeMode="stretch"
+                        resizeMethod="resize"
+                        onLoad={() => {
+                            registroVistaPrevia.current = guardarCapturaPendiente({
+                                actividad, foto: captura, etapa: 'Vista previa cargada',
+                            });
+                        }}
+                        onError={() => {
+                            registroVistaPrevia.current = guardarCapturaPendiente({
+                                actividad, foto: captura, etapa: 'Error al cargar la vista previa',
+                            });
+                            Alert.alert('No se pudo cargar la vista previa', 'Cancela el recorte y vuelve a tomar la foto.');
+                        }}
+                    />
+                    <View pointerEvents="none" style={{
+                        position: 'absolute', borderWidth: 2, borderColor: '#fff',
+                        left: posicion.x * escala, top: posicion.y * escala,
+                        width: width * escala, height: height * escala,
+                    }} />
+                </View>
+                <View style={styles.botones}>
+                    <TouchableOpacity style={styles.btnSecundario} disabled={procesando} onPress={async () => {
+                        setProcesando(true);
+                        await cerrarRecorte();
+                        setProcesando(false);
+                    }}>
+                        <Text style={styles.btnSecundarioText}>Cancelar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.btnPrimario} disabled={procesando} onPress={confirmarRecorte}>
+                        {procesando ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimarioText}>Usar recorte</Text>}
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    }
 
     const handleSiguiente = async () => {
         if (!fotoUri) {
@@ -104,11 +292,15 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                 setRechazo({ motivo });
             }
         } catch (error: any) {
-            // Error de red o servidor: no es un rechazo de la IA
+            // TEMPORAL: mostrar el error real para diagnosticar
+            const status = error?.response?.status;
+            const detalle = error?.response?.data?.message;
             Alert.alert(
                 'No se pudo evaluar la foto',
-                (error?.response?.data?.message ||
-                    'Hubo un problema con el servidor. Tu actividad sigue en curso, intenta de nuevo en unos segundos.')
+                `[${status ?? 'sin respuesta'}] ` +
+                    (Array.isArray(detalle)
+                        ? detalle.join(', ')
+                        : detalle ?? error?.message ?? 'Error desconocido')
             );
         } finally {
             setEvaluating(false);
@@ -126,7 +318,7 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                     <TouchableOpacity
                         onPress={() => navigation?.goBack()}
                         style={styles.backBtn}
-                        disabled={evaluating}
+                    disabled={evaluating || procesando}
                     >
                         <Ionicons name="arrow-back" size={24} color="#1FA9A6" />
                     </TouchableOpacity>
@@ -189,7 +381,7 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                             evaluating && { opacity: 0.5 }
                         ]}
                         onPress={abrirCamara}
-                        disabled={evaluating}
+                        disabled={evaluating || procesando}
                     >
                         <Ionicons
                             name={fotoRechazada ? 'camera' : fotoUri ? 'refresh' : 'camera'}
@@ -210,22 +402,31 @@ export default function VerificationPhotoScreen({ navigation, route }: any) {
                         </Text>
                     </TouchableOpacity>
 
+                    <TouchableOpacity
+                        style={[styles.btnCamara, styles.btnCamaraSecundario]}
+                        onPress={() => obtenerFoto('galeria')}
+                        disabled={evaluating || procesando}
+                    >
+                        <Ionicons name="images-outline" size={18} color="#1FA9A6" />
+                        <Text style={[styles.btnCamaraTexto, styles.btnCamaraTextoSecundario]}>Elegir de la galería</Text>
+                    </TouchableOpacity>
+
                     <View style={styles.separador} />
 
                     <View style={styles.botones}>
                         <TouchableOpacity
                             style={styles.btnSecundario}
                             onPress={() => navigation?.goBack()}
-                            disabled={evaluating}
+                            disabled={evaluating || procesando}
                         >
                             <Text style={styles.btnSecundarioText}>Cancelar</Text>
                         </TouchableOpacity>
 
                         {/* Si la foto fue rechazada, no tiene sentido reenviar la misma */}
                         <TouchableOpacity
-                            style={[styles.btnPrimario, (evaluating || fotoRechazada || !fotoUri) && styles.btnDisabled]}
+                            style={[styles.btnPrimario, (evaluating || procesando || fotoRechazada || !fotoUri) && styles.btnDisabled]}
                             onPress={handleSiguiente}
-                            disabled={evaluating || fotoRechazada}
+                            disabled={evaluating || procesando || fotoRechazada || !fotoUri}
                         >
                             {evaluating ? (
                                 <ActivityIndicator color="#fff" size="small" />

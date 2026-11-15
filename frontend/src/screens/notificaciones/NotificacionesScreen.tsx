@@ -20,6 +20,7 @@ import { useConfigStore } from '../../store/configStore';
 import { useAuthStore } from '../../store/authStore';
 import { updateConfig } from '../../api/config';
 import { NotificationConfig } from '../../types/config.types';
+import Collapsible from '../actividad/components/Collapsible';
 import {
   getNotificationPermission,
   registerPushToken,
@@ -28,6 +29,28 @@ import {
 
 // Regex simple HH:mm
 const HORA_RE = /^\d{2}:\d{2}$/;
+
+// "22:00" -> "10:00 p. m."
+const formatoHora = (h: string): string => {
+  if (!HORA_RE.test(h)) return h;
+  const [hh, mm] = h.split(':').map(Number);
+  const sufijo = hh >= 12 ? 'p. m.' : 'a. m.';
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `${h12}:${String(mm).padStart(2, '0')} ${sufijo}`;
+};
+
+// 15 -> "15 minutos", 60 -> "1 hora", 120 -> "2 horas"
+const textoAnticipacion = (min: number): string => {
+  if (isNaN(min) || min < 1) return '—';
+  if (min % 60 === 0) {
+    const h = min / 60;
+    return `${h} ${h === 1 ? 'hora' : 'horas'}`;
+  }
+  return `${min} ${min === 1 ? 'minuto' : 'minutos'}`;
+};
+
+// Etiqueta corta de los botones rápidos: "15 min antes" / "1 hora antes"
+const etiquetaPreset = (v: number): string => (v === 60 ? '1 hora antes' : `${v} min antes`);
 
 export default function NotificacionesScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
@@ -51,6 +74,9 @@ export default function NotificacionesScreen({ navigation }: any) {
   const [silencioActivo, setSilencioActivo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cargando, setCargando] = useState(true);
+  // Secciones plegables (se abren solas si hay un error dentro)
+  const [abrirAnticipacion, setAbrirAnticipacion] = useState(false);
+  const [abrirSilencio, setAbrirSilencio] = useState(false);
 
   // null = todavía no sabemos; 'denied' = bloqueadas en los ajustes de Android
   const [permiso, setPermiso] = useState<PermisoNotificaciones | null>(null);
@@ -143,10 +169,14 @@ export default function NotificacionesScreen({ navigation }: any) {
 
   const validarCampos = (): string | null => {
     const minutos = parseInt(anticipacion, 10);
-    if (isNaN(minutos) || minutos < 1 || minutos > 120)
+    if (isNaN(minutos) || minutos < 1 || minutos > 120) {
+      setAbrirAnticipacion(true);
       return 'La anticipación debe estar entre 1 y 120 minutos';
-    if (silencioActivo && (!validarHora(silenceStart) || !validarHora(silenceEnd)))
+    }
+    if (silencioActivo && (!validarHora(silenceStart) || !validarHora(silenceEnd))) {
+      setAbrirSilencio(true);
       return 'Usa el formato HH:mm para el horario de silencio (ej. 22:00)';
+    }
     return null;
   };
 
@@ -195,6 +225,12 @@ export default function NotificacionesScreen({ navigation }: any) {
   }
 
   const disabled = saving || !notif.globalEnabled;
+
+  const minutosAnt = parseInt(anticipacion, 10);
+  const horasSilencioValidas = silencioActivo && validarHora(silenceStart) && validarHora(silenceEnd);
+  const textoSilencio = horasSilencioValidas
+    ? `de ${formatoHora(silenceStart)} a ${formatoHora(silenceEnd)}`
+    : null;
 
   return (
     <ScrollView
@@ -268,7 +304,7 @@ export default function NotificacionesScreen({ navigation }: any) {
                 Actividades próximas
               </Text>
               <Text style={styles.itemDesc}>
-                Aviso antes de que comience una actividad
+                Avisarme antes de que comience una actividad
               </Text>
             </View>
             <Switch
@@ -291,7 +327,7 @@ export default function NotificacionesScreen({ navigation }: any) {
                 Actividades atrasadas
               </Text>
               <Text style={styles.itemDesc}>
-                Notifica cuando una actividad se venció
+                Avisarme cuando una actividad se venció
               </Text>
             </View>
             <Switch
@@ -307,16 +343,27 @@ export default function NotificacionesScreen({ navigation }: any) {
         </View>
 
         {notif.globalEnabled && notif.notifyUpcoming && (
-          <>
-            <Text style={styles.seccionTitulo}>Anticipación</Text>
+          <Collapsible
+            titulo="Anticipación"
+            resumen={`Avisarme ${textoAnticipacion(minutosAnt)} antes`}
+            info={{
+              titulo: 'Anticipación',
+              descripcion:
+                'Cuánto tiempo antes de que empiece una actividad recibes el aviso. Por ejemplo, con 15 minutos te avisamos a las 8:45 si empieza a las 9:00.',
+            }}
+            open={abrirAnticipacion}
+            onToggle={setAbrirAnticipacion}
+          >
             <View style={styles.card}>
               <View style={styles.anticipacionRow}>
                 <View style={styles.switchIcon}>
                   <Ionicons name="hourglass-outline" size={20} color="#1FA9A6" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.switchLabel}>Minutos de anticipación</Text>
-                  <Text style={styles.itemDesc}>Aviso {anticipacion} min antes de cada actividad</Text>
+                  <Text style={styles.switchLabel}>Avisarme antes de cada actividad</Text>
+                  <Text style={styles.itemDesc}>
+                    Te aviso {textoAnticipacion(minutosAnt)} antes de que empiece
+                  </Text>
                 </View>
                 <View style={styles.anticipacionInputWrapper}>
                   <TextInput
@@ -347,18 +394,27 @@ export default function NotificacionesScreen({ navigation }: any) {
                         anticipacion === String(v) && styles.presetBtnTextActivo,
                       ]}
                     >
-                      {v} min
+                      {etiquetaPreset(v)}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </View>
-          </>
+          </Collapsible>
         )}
 
-        <Text style={[styles.seccionTitulo, disabled && styles.seccionTituloDisabled]}>
-          Horario de silencio
-        </Text>
+        <Collapsible
+          titulo="Horario de silencio"
+          resumen={silencioActivo ? (textoSilencio ? `Silencio ${textoSilencio}` : 'Activado') : 'Desactivado'}
+          info={{
+            titulo: 'Horario de silencio',
+            descripcion:
+              'Durante este horario no recibirás notificaciones. Si el inicio es más tarde que el fin (por ejemplo de 22:00 a 07:00), el silencio cruza la medianoche.',
+          }}
+          atenuado={disabled}
+          open={abrirSilencio}
+          onToggle={setAbrirSilencio}
+        >
         <View style={[styles.card, disabled && styles.cardDisabled]}>
           <View style={[styles.switchRow, silencioActivo && styles.itemBorder]}>
             <View style={styles.switchIcon}>
@@ -366,10 +422,12 @@ export default function NotificacionesScreen({ navigation }: any) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.switchLabel, disabled && styles.textDisabled]}>
-                Silencio nocturno
+                Silenciar durante la noche
               </Text>
               <Text style={styles.itemDesc}>
-                Sin notificaciones en el rango configurado
+                {textoSilencio
+                  ? `Sin notificaciones ${textoSilencio}`
+                  : 'Sin notificaciones en el horario que elijas'}
               </Text>
             </View>
             <Switch
@@ -425,6 +483,7 @@ export default function NotificacionesScreen({ navigation }: any) {
             </View>
           )}
         </View>
+        </Collapsible>
 
         <TouchableOpacity
           style={[styles.btnGuardar, saving && { opacity: 0.6 }]}
@@ -533,6 +592,13 @@ const styles = StyleSheet.create({
   },
   seccionTituloDisabled: {
     color: '#ccc',
+  },
+  seccionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 20,
+    marginBottom: 8,
   },
   card: {
     backgroundColor: '#fff',

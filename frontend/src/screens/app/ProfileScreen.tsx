@@ -8,6 +8,8 @@ import { logoutApi } from '../../api/auth';
 import { updateConfig, updateRoutineMode } from '../../api/config';
 import { RoutineMode, UpdateConfigDto } from '../../types/config.types';
 import PermisosBloqueoGuia from '../../components/PermisosBloqueoGuia';
+import Collapsible from '../actividad/components/Collapsible';
+import InfoTooltip from '../actividad/components/infotooltip';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session/providers/google';
 import {
@@ -166,7 +168,13 @@ export default function ProfileScreen({ navigation }: any) {
                     <View style={styles.content}>
                         <PermisosBloqueoGuia ocultarSiCompleto />
 
-                        <Text style={styles.seccionTitulo}>Modo de rutina</Text>
+                        <View style={styles.seccionRow}>
+                            <Text style={[styles.seccionTitulo, { marginTop: 0, marginBottom: 0 }]}>Modo de rutina</Text>
+                            <InfoTooltip
+                                titulo="Modo de rutina"
+                                descripcion="Flexible: sin restricciones estrictas. Normal: balance entre flexibilidad y disciplina. Estricto: foto y preguntas en todas las actividades y esperas más tiempo si omites la verificación."
+                            />
+                        </View>
                         <View style={styles.card}>
                             {MODOS_RUTINA.map((modo, index) => (
                                 <TouchableOpacity
@@ -234,7 +242,10 @@ export default function ProfileScreen({ navigation }: any) {
                         </View>
 
                         {/* ── Google Calendar ── */}
-                        <Text style={styles.seccionTitulo}>Google Calendar</Text>
+                        <Collapsible
+                            titulo="Google Calendar"
+                            resumen={gcLoading ? 'Cargando…' : gcStatus?.connected ? 'Vinculado' : 'No vinculado'}
+                        >
                         <View style={styles.card}>
                             {gcLoading ? (
                                 <View style={styles.gcLoadingRow}>
@@ -291,8 +302,17 @@ export default function ProfileScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             )}
                         </View>
+                        </Collapsible>
 
-                        <Text style={styles.seccionTitulo}>Pomodoro por defecto</Text>
+                        <Collapsible
+                            titulo="Pomodoro por defecto"
+                            resumen={pomEditado ? 'Cambios sin guardar' : `${pomWork} min trabajo · ${pomCycles} ciclos`}
+                            info={{
+                                titulo: 'Pomodoro',
+                                descripcion:
+                                    'Alterna bloques de trabajo con descansos cortos y, tras varios ciclos, un descanso largo. Estos valores se usan al crear una actividad con timer Pomodoro.',
+                            }}
+                        >
                         <View style={styles.card}>
                             <View style={styles.pomGrid}>
                                 <PomodoroInput label="Trabajo (min)" value={pomWork} onChange={(v) => { setPomWork(v); setPomEditado(true); }} />
@@ -311,6 +331,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             )}
                         </View>
+                        </Collapsible>
 
                         <Text style={styles.seccionTitulo}>Cuenta</Text>
                         <View style={styles.card}>
@@ -398,6 +419,13 @@ const styles = StyleSheet.create({
         color: '#888',
         textTransform: 'uppercase',
         letterSpacing: 0.5,
+        marginTop: 20,
+        marginBottom: 8,
+    },
+    seccionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
         marginTop: 20,
         marginBottom: 8,
     },

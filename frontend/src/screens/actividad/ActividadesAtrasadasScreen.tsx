@@ -16,8 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAtrasadas } from '../../screens/actividad/useAtrasadas';
 import { Actividad } from '../../types/actividades.types';
-import { CATEGORIA_LABEL, VERIFICACION_LABEL, STATUS_CONFIG } from './constants/actividades.cons';
+import { CATEGORIA_LABEL, VERIFICACION_LABEL, getStatusConfig } from './constants/actividades.cons';
 import PriorityPill from './components/PriorityPill';
+import { textoAtraso, detectarCambioZonaHoraria, guardarZonaActual, CambioZonaHoraria } from './utils/fecha';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const MESES = [
@@ -214,7 +215,7 @@ interface TarjetaProps {
 
 function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onEditar }: TarjetaProps) {
     const pospuesta = actividad.status === 'overdue_postponed';
-    const estado = STATUS_CONFIG[actividad.status];
+    const estado = getStatusConfig(actividad.status);
 
     return (
         <View style={tarjStyles.card}>
@@ -223,26 +224,30 @@ function TarjetaAtrasada({ actividad, onReprogramar, onPosponer, onEliminar, onE
                 <Text style={tarjStyles.titulo} numberOfLines={2}>
                     {actividad.title}
                 </Text>
-                <View style={[tarjStyles.badge, { backgroundColor: estado.bg }]}>
+                <View style={[tarjStyles.badge, { backgroundColor: estado.bg, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                    <Ionicons name={estado.icon as any} size={11} color={estado.color} />
                     <Text style={[tarjStyles.badgeText, { color: estado.color }]}>
                         {estado.label}
                     </Text>
                 </View>
             </View>
 
-            {/* Meta row: prioridad · duración · categoría · fecha */}
-            <View style={tarjStyles.metaRow}>
+            {/* Fila 2: prioridad + duración · categoría */}
+            <View style={tarjStyles.metaLinea}>
                 <PriorityPill priority={actividad.priority} />
-                <Text style={tarjStyles.metaText}>
+                <Text style={tarjStyles.metaTexto}>
                     {duracionLabel(actividad.estimatedDuration)}
-                </Text>
-                <View style={tarjStyles.dot} />
-                <Text style={tarjStyles.metaText}>
+                    {'  ·  '}
                     {CATEGORIA_LABEL[actividad.category] ?? actividad.category}
                 </Text>
-                <View style={tarjStyles.dot} />
-                <Ionicons name="time-outline" size={12} color="#64748B" />
-                <Text style={tarjStyles.metaText}>
+            </View>
+
+            {/* Fila 3: atraso + fecha */}
+            <View style={tarjStyles.metaLinea}>
+                <Ionicons name="time-outline" size={13} color="#64748B" />
+                <Text style={tarjStyles.metaTexto}>
+                    <Text style={tarjStyles.metaAtraso}>{textoAtraso(actividad.startDatetime)}</Text>
+                    {'  ·  '}
                     {formatFecha(actividad.startDatetime)}
                 </Text>
             </View>
@@ -291,14 +296,28 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
 
     const [modalActividad, setModalActividad] = useState<Actividad | null>(null);
 
+    // Mejora 47: aviso cuando cambia la zona horaria del dispositivo
+    const [cambioZona, setCambioZona] = useState<CambioZonaHoraria | null>(null);
+    const revisarZona = useCallback(async () => {
+        const r = await detectarCambioZonaHoraria();
+        if (r.cambio) setCambioZona(r);
+        else if (!r.anterior) guardarZonaActual(); // primera vez: guardamos la zona de referencia
+    }, []);
+    const entenderZona = async () => {
+        await guardarZonaActual();
+        setCambioZona(null);
+    };
+
     useEffect(() => {
         fetchAtrasadas();
+        revisarZona();
     }, []);
 
     // Refrescar al volver a este tab/screen
     useEffect(() => {
         const unsubscribe = navigation.addListener('focus', () => {
             fetchAtrasadas();
+            revisarZona();
         });
         return unsubscribe;
     }, [navigation]);
@@ -354,6 +373,22 @@ export default function ActividadesAtrasadasScreen({ navigation, route }: any) {
                     )}
                 </View>
             </View>
+
+            {cambioZona && (
+                <View style={s.zonaBanner}>
+                    <Ionicons name="globe-outline" size={20} color="#C85E02" />
+                    <View style={{ flex: 1 }}>
+                        <Text style={s.zonaTitulo}>Cambió tu zona horaria</Text>
+                        <Text style={s.zonaDesc}>
+                            Antes: {cambioZona.anterior}. Ahora: {cambioZona.actual}. Si alguna actividad aparece
+                            atrasada por este cambio, usa Reprogramar para corregir su fecha.
+                        </Text>
+                        <TouchableOpacity style={s.zonaBtn} onPress={entenderZona}>
+                            <Text style={s.zonaBtnText}>Entendido</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            )}
 
             {loading && actividades.length === 0 ? (
                 <View style={s.centered}>
@@ -436,6 +471,18 @@ const s = StyleSheet.create({
     retryText: { color: '#1FA9A6', fontWeight: '600' },
     emptyTitle: { fontSize: 18, fontWeight: '700', color: '#0D1B3E' },
     emptySubtitle: { fontSize: 14, color: '#888', textAlign: 'center' },
+    zonaBanner: {
+        flexDirection: 'row', alignItems: 'flex-start', gap: 12,
+        backgroundColor: '#FEF9E7', borderColor: '#F59E0B', borderWidth: 1,
+        borderRadius: 12, padding: 14, marginHorizontal: 16, marginTop: 12,
+    },
+    zonaTitulo: { fontSize: 14, fontWeight: '700', color: '#C85E02' },
+    zonaDesc: { fontSize: 12, color: '#92400E', marginTop: 3, lineHeight: 17 },
+    zonaBtn: {
+        alignSelf: 'flex-start', marginTop: 10, backgroundColor: '#C85E02',
+        borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7,
+    },
+    zonaBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
 });
 
 const tarjStyles = StyleSheet.create({
@@ -478,9 +525,13 @@ const tarjStyles = StyleSheet.create({
         gap: 4,
         marginBottom: 12,
     },
-    metaText: { fontSize: 12, color: '#64748B' },
+    metaText: { fontSize: 12, fontWeight: '600', color: '#64748B' },
+    metaLinea: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+    // flex: 1 -> el ancho lo da la fila, no el contenido; fontWeight explícito -> se mide igual que se pinta
+    metaTexto: { flex: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#64748B' },
+    metaAtraso: { fontWeight: '700', color: '#0D1B3E' },
     dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1' },
-    accionesRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+    accionesRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 12 },
     btnPrimary: {
         backgroundColor: '#1FA9A6',
         flexDirection: 'row', alignItems: 'center', gap: 4,

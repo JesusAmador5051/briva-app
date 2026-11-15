@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl, Alert } from 'react-native';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,10 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActividades } from './useActividades';
 import { Actividad } from '../../types/actividades.types';
 import ActividadModal from './ActividadModal';
-import { CATEGORIA_LABEL, STATUS_CONFIG, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
+import { CATEGORIA_LABEL, getStatusConfig, VERIFICACION_LABEL, PRIORITY_CONFIG } from '../actividad/constants/actividades.cons';
 import PriorityPill from '../actividad/components/PriorityPill';
 import { getAtrasadas } from '../../api/actividades';
 import { completarSinVerificacionFn } from '../../api/verification.api';
+import { useConfigStore } from '../../store/configStore';
+import { updateRoutineMode } from '../../api/config';
+import { RoutineMode } from '../../types/config.types';
 
 const DIAS_CORTO = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
 const MESES = [
@@ -49,17 +52,61 @@ const duracionLabel = (minutos: number): string => {
     return m === 0 ? `${h}h` : `${h}h ${m}min`;
 };
 
+const MODO_LABEL: Record<RoutineMode, string> = {
+    flexible: 'Flexible',
+    normal: 'Normal',
+    strict: 'Estricto',
+};
+
+type FiltroPrioridad = 'all' | Actividad['priority'];
+const FILTROS: { value: FiltroPrioridad; label: string }[] = [
+    { value: 'all', label: 'Todas' },
+    { value: 'high', label: 'Alta' },
+    { value: 'medium', label: 'Media' },
+    { value: 'low', label: 'Baja' },
+];
+
+// Mejora 22: desde cuántos días de atraso se pide confirmar antes de completar
+const DIAS_ATRASO_CONFIRMAR = 2;
+const DIAS_POR_PAGINA = 5;
+
+const diasDeAtraso = (iso: string): number =>
+    Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+
+// Mejora 13: ¿la hora actual cae dentro del horario de silencio? (soporta cruce de medianoche)
+const enSilencio = (inicio: string, fin: string, ahora: Date): boolean => {
+    const aMin = (h: string) => {
+        const [hh, mm] = h.split(':').map(Number);
+        return hh * 60 + mm;
+    };
+    const n = ahora.getHours() * 60 + ahora.getMinutes();
+    const i = aMin(inicio);
+    const f = aMin(fin);
+    return i <= f ? n >= i && n < f : n >= i || n < f;
+};
+
 function StatusBadge({ status }: { status: Actividad['status'] }) {
-    const cfg = STATUS_CONFIG[status];
+    const cfg = getStatusConfig(status);
     return (
-        <View style={[styles.badge, { backgroundColor: cfg?.bg ?? '#F1F5F9' }]}>
-            <Text style={[styles.badgeText, { color: cfg?.color ?? '#64748B' }]}>
-                {cfg?.label || 'No completada'}
-            </Text>
+        <View style={[styles.badge, { backgroundColor: cfg.bg, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+            <Ionicons name={cfg.icon as any} size={11} color={cfg.color} />
+            <Text style={[styles.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
         </View>
     );
 }
 
+
+const horaFin = (iso: string, duracionMin: number): string =>
+    horaLabel(new Date(new Date(iso).getTime() + duracionMin * 60000).toISOString());
+
+// Misma regla que ActividadModal: solo se edita lo futuro o lo de hoy que sigue pendiente
+const puedeEditarActividad = (a: Actividad): boolean => {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const dia = new Date(a.startDatetime);
+    dia.setHours(0, 0, 0, 0);
+    return dia.getTime() > hoy.getTime() || (dia.getTime() === hoy.getTime() && a.status === 'pending');
+};
 
 function ActividadCard({
     actividad,
@@ -67,83 +114,135 @@ function ActividadCard({
     onLongPress,
     expanded,
     onCompletar,
+    onEditar,
+    onEliminar,
 }: {
     actividad: Actividad;
     onPress: () => void;
     onLongPress: () => void;
     expanded: boolean;
     onCompletar: () => void;
+    onEditar: () => void;
+    onEliminar: () => void;
 }) {
-    const prio = PRIORITY_CONFIG[actividad.priority];
+    const completada = actividad.status === 'completed';
+    const puedeCompletar =
+        actividad.status === 'pending' || actividad.status === 'in_progress' || actividad.status === 'overdue';
+    const tieneTimer = actividad.timerType === 'simple' || actividad.timerType === 'pomodoro';
+    const iniciaTimer = actividad.status !== 'in_progress' && tieneTimer;
+    const colorPrioridad = PRIORITY_CONFIG[actividad.priority].color;
+    const verificacion =
+        actividad.verificationMethod !== 'none' ? VERIFICACION_LABEL[actividad.verificationMethod] : null;
+
+    // Detalles que solo se ven al expandir (lo básico ya está en la tarjeta)
+    const detalles: { icon: string; texto: string }[] = [];
+    if (actividad.timerType === 'pomodoro') {
+        detalles.push({
+            icon: 'timer-outline',
+            texto: actividad.pomodoroConfig
+                ? `Pomodoro: ${actividad.pomodoroConfig.workMinutes} min de trabajo, ${actividad.pomodoroConfig.cyclesBeforeLongBreak} ciclos`
+                : 'Timer Pomodoro',
+        });
+    } else if (actividad.timerType === 'simple') {
+        detalles.push({ icon: 'stopwatch-outline', texto: 'Timer simple' });
+    }
+    if (actividad.blockedAppsEnabled) {
+        detalles.push({ icon: 'shield-checkmark-outline', texto: 'Bloqueo de apps activado' });
+    }
+    if (actividad.xpEarned > 0 && !completada) {
+        detalles.push({ icon: 'star-outline', texto: `+${actividad.xpEarned} XP` });
+    }
 
     return (
         <TouchableOpacity
-            style={[styles.card, expanded && styles.cardExpanded]}
+            style={[
+                styles.card,
+                { borderLeftColor: colorPrioridad },
+                completada && styles.cardCompletada,
+                expanded && styles.cardExpanded,
+            ]}
             onPress={onPress}
             onLongPress={onLongPress}
             activeOpacity={0.85}
         >
+            {/* Fila 1: título + estado */}
             <View style={styles.cardTop}>
-                <Text style={styles.cardTitle} numberOfLines={expanded ? undefined : 1}>
+                <Text style={styles.cardTitle} numberOfLines={expanded ? undefined : 2}>
                     {actividad.title}
                 </Text>
                 <StatusBadge status={actividad.status} />
             </View>
 
-            <View style={styles.metaRow}>
+            {/* Fila 2: prioridad + duración · categoría */}
+            <View style={styles.metaLinea}>
                 <PriorityPill priority={actividad.priority} />
-                <Text style={styles.metaText}>
+                <Text style={styles.metaTexto}>
                     {duracionLabel(actividad.estimatedDuration)}
-                </Text>
-                <View style={styles.dot} />
-                <Text style={styles.metaText}>
+                    {'  ·  '}
                     {CATEGORIA_LABEL[actividad.category]}
                 </Text>
-                {actividad.verificationMethod !== 'none' && (
-                    <>
-                        <View style={styles.dot} />
-                        <Text style={styles.metaText}>
-                            {VERIFICACION_LABEL[actividad.verificationMethod]}
-                        </Text>
-                    </>
+            </View>
+
+            {/* Fila 3: horario · verificación + flecha de expandir */}
+            <View style={styles.metaLinea}>
+                <Ionicons name="time-outline" size={13} color="#64748B" />
+                <Text style={styles.metaTexto}>
+                    {horaLabel(actividad.startDatetime)} – {horaFin(actividad.startDatetime, actividad.estimatedDuration)}
+                    {verificacion ? `  ·  ${verificacion}` : ''}
+                </Text>
+                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color="#94A3B8" />
+            </View>
+
+            {/* Fila 4: acciones (igual que en Atrasadas) */}
+            <View style={styles.accionesRow}>
+                {puedeCompletar && (
+                    <TouchableOpacity style={styles.btnPrimary} onPress={onCompletar}>
+                        <Ionicons
+                            name={iniciaTimer ? 'play' : 'checkmark-circle-outline'}
+                            size={14}
+                            color="#fff"
+                        />
+                        <Text style={styles.btnPrimaryText}>{iniciaTimer ? 'Iniciar' : 'Completar'}</Text>
+                    </TouchableOpacity>
                 )}
+
+                {completada && actividad.xpEarned > 0 && (
+                    <View style={styles.xpChip}>
+                        <Ionicons name="star" size={11} color="#0F766E" />
+                        <Text style={styles.xpChipText}>+{actividad.xpEarned} XP</Text>
+                    </View>
+                )}
+
+                {puedeEditarActividad(actividad) && (
+                    <TouchableOpacity style={styles.btnSecondary} onPress={onEditar}>
+                        <Ionicons name="create-outline" size={14} color="#555" />
+                        <Text style={styles.btnSecondaryText}>Editar</Text>
+                    </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                    style={styles.btnDanger}
+                    onPress={onEliminar}
+                    accessibilityRole="button"
+                    accessibilityLabel="Eliminar actividad"
+                >
+                    <Ionicons name="trash-outline" size={14} color="#DC2626" />
+                </TouchableOpacity>
             </View>
 
             {expanded && (
                 <View style={styles.expandido}>
-                    <View style={styles.expandidoFila}>
-                        <View style={styles.expandidoCol}>
-                            <Text style={styles.expandidoLabel}>Prioridad</Text>
-                            <Text style={styles.expandidoLabel}>Verificación</Text>
-                            {actividad.xpEarned > 0 && (
-                                <Text style={styles.expandidoLabel}>XP</Text>
-                            )}
+                    {!!actividad.description && (
+                        <Text style={styles.descripcion}>{actividad.description}</Text>
+                    )}
+                    {detalles.map((d) => (
+                        <View key={d.texto} style={styles.detalleItem}>
+                            <Ionicons name={d.icon as any} size={14} color="#1FA9A6" />
+                            <Text style={styles.detalleTexto}>{d.texto}</Text>
                         </View>
-                        <View style={styles.expandidoCol}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                <Ionicons name="flag" size={12} color={prio.color} />
-                                <Text style={styles.expandidoValor}>{prio.label}</Text>
-                            </View>
-                            <Text style={styles.expandidoValor}>
-                                {VERIFICACION_LABEL[actividad.verificationMethod]}
-                            </Text>
-                            {actividad.xpEarned > 0 && (
-                                <Text style={[styles.expandidoValor, { color: '#0F766E' }]}>
-                                    +{actividad.xpEarned} XP
-                                </Text>
-                            )}
-                        </View>
-                    </View>
-
-                    {(actividad.status === 'pending' || actividad.status === 'in_progress' || actividad.status === 'overdue') && (
-                        <TouchableOpacity
-                            style={styles.btnCompletar}
-                            onPress={onCompletar}
-                        >
-                            <Text style={styles.btnCompletarText}>
-                                {actividad.status === 'pending' ? 'Iniciar / Completar' : 'Completar'}
-                            </Text>
-                        </TouchableOpacity>
+                    ))}
+                    {!actividad.description && detalles.length === 0 && (
+                        <Text style={styles.sinDetalles}>Esta actividad no tiene detalles adicionales.</Text>
                     )}
                 </View>
             )}
@@ -161,13 +260,162 @@ export default function HomeScreen({ navigation, route }: any) {
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
     const hoy = useMemo(() => new Date(), []);
-    const semana = useMemo(() => getSemana(hoy), []);
+
+    // Mejora 31: la franja de días se puede mover hacia adelante y hacia atrás
+    const [baseSemana, setBaseSemana] = useState<Date>(() => new Date());
+    const semana = useMemo(() => getSemana(baseSemana), [baseSemana]);
+    const moverSemana = (dias: number) => {
+        const nueva = new Date(baseSemana);
+        nueva.setDate(nueva.getDate() + dias);
+        setBaseSemana(nueva);
+    };
+    const irAHoy = () => {
+        const ahoraDate = new Date();
+        setBaseSemana(ahoraDate);
+        setSelectedDate(ahoraDate);
+        setExpandedId(null);
+    };
+
+    // Mejora 30: filtro por prioridad
+    const [filtro, setFiltro] = useState<FiltroPrioridad>('all');
+
+    // Mejoras 13, 16 y 42: indicadores de estado y atajo de modo de rutina
+    const config = useConfigStore((state) => state.config);
+    const setConfig = useConfigStore((state) => state.setConfig);
+    const [ahora, setAhora] = useState(new Date());
+    useEffect(() => {
+        const id = setInterval(() => setAhora(new Date()), 60_000);
+        return () => clearInterval(id);
+    }, []);
 
 
     const fechaLarga = `${capitalize(DIAS_LARGO[selectedDate.getDay()])} ${selectedDate.getDate()} de ${MESES[selectedDate.getMonth()]}`;
 
     const { actividades, loading, refreshing, error, refetch, eliminarActividad, actualizarActividad } = useActividades(selectedDate);
 
+    const visibles = useMemo(
+        () => (filtro === 'all' ? actividades : actividades.filter((a) => a.priority === filtro)),
+        [actividades, filtro]
+    );
+
+    // Conteos para el filtro por prioridad y el avance del día
+    const conteos = useMemo(
+        () => ({
+            all: actividades.length,
+            high: actividades.filter((a) => a.priority === 'high').length,
+            medium: actividades.filter((a) => a.priority === 'medium').length,
+            low: actividades.filter((a) => a.priority === 'low').length,
+        }),
+        [actividades]
+    );
+    const completadas = useMemo(
+        () => actividades.filter((a) => a.status === 'completed').length,
+        [actividades]
+    );
+
+    const modo: RoutineMode = config?.routineMode ?? 'normal';
+
+    const notif = config?.notifications;
+    const silencioConfigurado = !!(notif?.globalEnabled && notif.silenceStart && notif.silenceEnd);
+    const silencioAhora = silencioConfigurado && enSilencio(notif!.silenceStart!, notif!.silenceEnd!, ahora);
+
+    const bloqueoActivo = useMemo(() => {
+        const hoyStr = ahora.toDateString();
+        return actividades.some((a) => {
+            if (!a.blockedAppsEnabled || a.status === 'completed') return false;
+            if (new Date(a.startDatetime).toDateString() !== hoyStr) return false;
+            const inicio = new Date(a.startDatetime).getTime();
+            const fin = inicio + a.estimatedDuration * 60 * 1000;
+            return ahora.getTime() >= inicio && ahora.getTime() <= fin;
+        });
+    }, [actividades, ahora]);
+
+    const cambiarModo = async (nuevo: RoutineMode) => {
+        try {
+            await updateRoutineMode(nuevo);
+            if (config) setConfig({ ...config, routineMode: nuevo });
+        } catch {
+            Alert.alert('Error', 'No se pudo cambiar el modo de rutina');
+        }
+    };
+
+    const elegirModo = () => {
+        const otros = (['flexible', 'normal', 'strict'] as RoutineMode[]).filter((m) => m !== modo);
+        Alert.alert('Modo de rutina', `Modo actual: ${MODO_LABEL[modo]}. Cambiar a:`, [
+            ...otros.map((m) => ({ text: MODO_LABEL[m], onPress: () => cambiarModo(m) })),
+            { text: 'Cancelar', style: 'cancel' as const },
+        ]);
+    };
+
+    // Mejora 22: pedir confirmación antes de completar algo con varios días de atraso
+    const manejarCompletar = (act: Actividad) => {
+        if (act.status === 'overdue') {
+            const dias = diasDeAtraso(act.startDatetime);
+            if (dias >= DIAS_ATRASO_CONFIRMAR) {
+                Alert.alert(
+                    'Actividad atrasada',
+                    `Esta actividad lleva ${dias} días de atraso. ¿Confirmas que la realizaste?`,
+                    [
+                        { text: 'Cancelar', style: 'cancel' },
+                        { text: 'Sí, la realicé', onPress: () => ejecutarCompletar(act) },
+                    ]
+                );
+                return;
+            }
+        }
+        ejecutarCompletar(act);
+    };
+
+    const ejecutarCompletar = async (act: Actividad) => {
+        const tieneTimer = act.timerType === 'simple' || act.timerType === 'pomodoro';
+        const tieneVerificacion = act.verificationMethod !== 'none';
+
+        const puedeCompletar = act.status === 'pending' || act.status === 'overdue' || act.status === 'in_progress';
+
+        if (puedeCompletar && tieneVerificacion) {
+            navigation.navigate('VerificationSummary', {
+                actividad: act,
+                autoStartTimer: tieneTimer && act.status !== 'in_progress',
+            });
+            return;
+        }
+
+        // pending/overdue + con timer -> navegar al timer
+        if ((act.status === 'pending' || act.status === 'overdue') && tieneTimer) {
+            navigation.navigate('Timer', { actividad: act });
+            return;
+        }
+
+        // sin timer + sin verificacion -> completar directo
+        if (!tieneTimer && !tieneVerificacion) {
+            try {
+                await completarSinVerificacionFn(act.id);
+                actualizarActividad({ ...act, status: 'completed' });
+            } catch { /* si ya estaba completada, ignorar */ }
+            return;
+        }
+
+    };
+
+
+    // Eliminar desde la tarjeta, con confirmación
+    const confirmarEliminar = (act: Actividad) => {
+        Alert.alert(
+            'Eliminar actividad',
+            `¿Seguro que quieres eliminar "${act.title}"? Esta acción no se puede deshacer.`,
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Eliminar',
+                    style: 'destructive',
+                    onPress: async () => {
+                        const ok = await eliminarActividad(act.id);
+                        if (!ok) Alert.alert('Error', 'No se pudo eliminar la actividad.');
+                    },
+                },
+            ]
+        );
+    };
 
     const handleToggleCard = (id: string) => {
         setExpandedId((prev) => (prev === id ? null : id));
@@ -231,10 +479,49 @@ export default function HomeScreen({ navigation, route }: any) {
                         </TouchableOpacity>
                     )}
                 </View>
-                <Text style={styles.headerSub}>{fechaLarga}</Text>
+                <View style={styles.fechaRow}>
+                    <Text style={[styles.headerSub, { marginBottom: 0 }]}>{fechaLarga}</Text>
+                    {!mismoDay(selectedDate, hoy) && (
+                        <TouchableOpacity onPress={irAHoy} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                            <Text style={styles.irHoyText}>Ir a hoy</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+
+                {/* Mejoras 13, 16 y 42: modos activos siempre visibles + atajo de modo */}
+                <View style={styles.estadoRow}>
+                    <TouchableOpacity style={styles.estadoChip} onPress={elegirModo} activeOpacity={0.7}>
+                        <Ionicons name="speedometer-outline" size={13} color="#0F766E" />
+                        <Text style={styles.estadoChipText}>Modo {MODO_LABEL[modo]}</Text>
+                        <Ionicons name="chevron-down" size={12} color="#0F766E" />
+                    </TouchableOpacity>
+                    {bloqueoActivo && (
+                        <View style={[styles.estadoChip, styles.estadoChipAlerta]}>
+                            <Ionicons name="shield-checkmark-outline" size={13} color="#B45309" />
+                            <Text style={[styles.estadoChipText, { color: '#B45309' }]}>Bloqueo de apps activo</Text>
+                        </View>
+                    )}
+                    {silencioConfigurado && (
+                        <View style={[styles.estadoChip, silencioAhora && styles.estadoChipSilencio]}>
+                            <Ionicons name="moon-outline" size={13} color="#475569" />
+                            <Text style={[styles.estadoChipText, { color: '#475569' }]}>
+                                {silencioAhora
+                                    ? `Silencio activo hasta ${notif!.silenceEnd}`
+                                    : `Silencio de ${notif!.silenceStart} a ${notif!.silenceEnd}`}
+                            </Text>
+                        </View>
+                    )}
+                </View>
 
                 {/* Barra teal con nombres de días */}
                 <View style={styles.diasNombreBar}>
+                    <TouchableOpacity
+                        style={styles.diaFlecha}
+                        onPress={() => moverSemana(-DIAS_POR_PAGINA)}
+                        accessibilityLabel="Días anteriores"
+                    >
+                        <Ionicons name="chevron-back" size={18} color="#fff" />
+                    </TouchableOpacity>
                     {semana.map((dia, i) => {
                         const isSelected = mismoDay(dia, selectedDate);
                         return (
@@ -249,10 +536,18 @@ export default function HomeScreen({ navigation, route }: any) {
                             </TouchableOpacity>
                         );
                     })}
+                    <TouchableOpacity
+                        style={styles.diaFlecha}
+                        onPress={() => moverSemana(DIAS_POR_PAGINA)}
+                        accessibilityLabel="Días siguientes"
+                    >
+                        <Ionicons name="chevron-forward" size={18} color="#fff" />
+                    </TouchableOpacity>
                 </View>
 
                 {/* Números de días + indicador */}
                 <View style={styles.diasNumRow}>
+                    <View style={styles.diaFlecha} />
                     {semana.map((dia, i) => {
                         const isSelected = mismoDay(dia, selectedDate);
                         const isPast = dia < hoy && !mismoDay(dia, hoy);
@@ -279,6 +574,7 @@ export default function HomeScreen({ navigation, route }: any) {
                             </TouchableOpacity>
                         );
                     })}
+                    <View style={styles.diaFlecha} />
                 </View>
 
             </View>
@@ -292,14 +588,42 @@ export default function HomeScreen({ navigation, route }: any) {
                 }
                 showsVerticalScrollIndicator={false}
             >
-                <View style={styles.seccionRow}>
-                    <Text style={styles.seccionTitulo}>Actividades del día</Text>
-                    {actividades.length > 0 && (
-                        <View style={styles.countBadge}>
-                            <Text style={styles.countBadgeText}>{actividades.length} Actividades</Text>
+                {actividades.length > 0 && (
+                    <>
+                        <View style={styles.filtroHeader}>
+                            <Text style={styles.filtroCaption}>Filtrar por prioridad</Text>
+                            <Text style={styles.progresoTexto}>
+                                {completadas} de {actividades.length} {actividades.length === 1 ? 'completada' : 'completadas'}
+                            </Text>
                         </View>
-                    )}
-                </View>
+                        <View style={styles.segmento}>
+                            {FILTROS.map((f) => {
+                                const activo = filtro === f.value;
+                                const n = conteos[f.value];
+                                return (
+                                    <TouchableOpacity
+                                        key={f.value}
+                                        style={[styles.segmentoItem, activo && styles.segmentoItemActivo]}
+                                        onPress={() => { setFiltro(f.value); setExpandedId(null); }}
+                                        activeOpacity={0.8}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: activo }}
+                                        accessibilityLabel={`${f.label}, ${n}`}
+                                    >
+                                        <Text style={[styles.segmentoText, activo && styles.segmentoTextActivo]}>
+                                            {f.label}
+                                        </Text>
+                                        <View style={[styles.segmentoCount, activo && styles.segmentoCountActivo]}>
+                                            <Text style={[styles.segmentoCountText, activo && styles.segmentoCountTextActivo]}>
+                                                {n}
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </>
+                )}
 
                 {loading && actividades.length === 0 && (
                     <ActivityIndicator color="#1FA9A6" style={{ marginTop: 40 }} />
@@ -323,9 +647,19 @@ export default function HomeScreen({ navigation, route }: any) {
                     </View>
                 )}
 
-                {actividades.map((act, index) => {
+                {!loading && !error && actividades.length > 0 && visibles.length === 0 && (
+                    <View style={styles.emptyBox}>
+                        <Ionicons name="funnel-outline" size={40} color="#B0DFE0" />
+                        <Text style={styles.emptyText}>Sin actividades con esa prioridad</Text>
+                        <TouchableOpacity onPress={() => setFiltro('all')} style={styles.retryBtn}>
+                            <Text style={styles.retryText}>Ver todas</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {visibles.map((act, index) => {
                     const hora = horaLabel(act.startDatetime);
-                    const horaAnterior = index > 0 ? horaLabel(actividades[index - 1].startDatetime) : null;
+                    const horaAnterior = index > 0 ? horaLabel(visibles[index - 1].startDatetime) : null;
                     const mostrarHora = hora !== horaAnterior;
 
                     return (
@@ -341,43 +675,9 @@ export default function HomeScreen({ navigation, route }: any) {
                                 expanded={expandedId === act.id}
                                 onPress={() => handleToggleCard(act.id)}
                                 onLongPress={() => setModalActividad(act)}
-                                onCompletar={async () => {
-                                    const tieneTimer = act.timerType === 'simple' || act.timerType === 'pomodoro';
-                                    const tieneVerificacion = act.verificationMethod !== 'none';
-
-                                    // in_progress + con verificacion -> flujo de verificacion
-                                    if (act.status === 'in_progress' && tieneVerificacion) {
-                                        navigation.navigate('VerificationSummary', { actividad: act });
-                                        return;
-                                    }
-
-                                    // pending/overdue + con timer -> navegar al timer
-                                    if ((act.status === 'pending' || act.status === 'overdue') && tieneTimer) {
-                                        if (tieneVerificacion) {
-                                            navigation.navigate('VerificationSummary', {
-                                                actividad: act,
-                                                autoStartTimer: true,
-                                            });
-                                        } else {
-                                            navigation.navigate('Timer', { actividad: act });
-                                        }
-                                        return;
-                                    }
-
-                                    // sin timer + sin verificacion -> completar directo
-                                    if (!tieneTimer && !tieneVerificacion) {
-                                        try {
-                                            await completarSinVerificacionFn(act.id);
-                                            actualizarActividad({ ...act, status: 'completed' });
-                                        } catch { /* si ya estaba completada, ignorar */ }
-                                        return;
-                                    }
-
-                                    // pending/overdue + sin timer + con verificacion -> pasar a in_progress
-                                    if (act.status === 'pending' || act.status === 'overdue') {
-                                        actualizarActividad({ ...act, status: 'in_progress' });
-                                    }
-                                }}
+                                onEditar={() => navigation.navigate('EditarActividad', { actividad: act })}
+                                onEliminar={() => confirmarEliminar(act)}
+                                onCompletar={() => manejarCompletar(act)}
                             />
                         </View>
                     );
@@ -439,6 +739,52 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         paddingHorizontal: 8,
     },
+    diaFlecha: {
+        width: 28,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    fechaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingRight: 20,
+        marginBottom: 8,
+    },
+    irHoyText: { fontSize: 12, fontWeight: '700', color: '#1FA9A6' },
+    estadoRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        paddingHorizontal: 20,
+        marginBottom: 10,
+    },
+    estadoChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#E0F7F7',
+        borderRadius: 12,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+    },
+    estadoChipAlerta: { backgroundColor: '#FEF3C7' },
+    estadoChipSilencio: { backgroundColor: '#E2E8F0' },
+    estadoChipText: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#0F766E' },
+    menuBtn: { paddingLeft: 2 },
+    catRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+    filtroRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+    filtroChip: {
+        paddingHorizontal: 14,
+        paddingVertical: 6,
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderColor: '#d0eef0',
+        backgroundColor: '#fff',
+    },
+    filtroChipActivo: { backgroundColor: '#1FA9A6', borderColor: '#1FA9A6' },
+    filtroText: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#1FA9A6' },
+    filtroTextActivo: { color: '#fff' },
     diaNombreBtn: {
         flex: 1,
         alignItems: 'center',
@@ -536,6 +882,7 @@ const styles = StyleSheet.create({
     card: {
         borderRadius: 14,
         borderWidth: 1,
+        borderLeftWidth: 4,
         borderColor: '#E2E8F0',
         backgroundColor: '#FFFFFF',
         padding: 14,
@@ -553,7 +900,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: 6,
+        marginBottom: 8,
         gap: 8,
     },
     cardTitle: {
@@ -577,11 +924,36 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         flexWrap: 'wrap',
-        gap: 4,
+        columnGap: 12,
+        rowGap: 4,
+        marginTop: 8,
+    },
+    metaLinea: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+    // flex: 1 -> el ancho lo da la fila, no el contenido; fontWeight explícito -> se mide igual que se pinta
+    metaTexto: { flex: 1, fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#64748B' },
+    accionesRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 12 },
+    btnPrimary: {
+        backgroundColor: '#1FA9A6',
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8,
+    },
+    btnPrimaryText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+    btnSecondary: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        backgroundColor: '#F3F4F6', borderRadius: 8,
+        paddingHorizontal: 12, paddingVertical: 8,
+    },
+    btnSecondaryText: { color: '#555', fontSize: 12, fontWeight: '600' },
+    btnDanger: {
+        backgroundColor: '#FEE2E2', borderRadius: 8,
+        padding: 8, alignItems: 'center', justifyContent: 'center',
     },
     metaText: {
         fontSize: 12,
+        lineHeight: 16,
         color: '#64748B',
+        flexShrink: 1,
+        paddingRight: 3,
     },
     dot: {
         width: 4,
@@ -614,11 +986,14 @@ const styles = StyleSheet.create({
         color: '#333',
     },
     btnCompletar: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        gap: 6,
         backgroundColor: '#1FA9A6',
         borderRadius: 8,
         paddingVertical: 10,
         alignItems: 'center',
-        marginTop: 4,
+        marginTop: 10,
     },
     btnCompletarText: {
         color: '#fff',
@@ -637,6 +1012,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     emptySubText: {
+        fontWeight: '500',
         fontSize: 13,
         color: '#aaa',
     },
@@ -667,4 +1043,59 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
         elevation: 6,
     },
+
+    // ── Sección "Actividades del día" ──
+    progresoTexto: { fontSize: 12, fontWeight: '600', color: '#0F766E' },
+    filtroHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+    filtroCaption: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#64748B' },
+    segmento: {
+        flexDirection: 'row',
+        backgroundColor: '#fff',
+        borderRadius: 14,
+        padding: 4,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: '#d0eef0',
+    },
+    segmentoItem: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        paddingVertical: 8,
+        borderRadius: 10,
+    },
+    segmentoItemActivo: { backgroundColor: '#1FA9A6' },
+    segmentoText: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: '#475569' },
+    segmentoTextActivo: { color: '#fff' },
+    segmentoCount: {
+        minWidth: 18,
+        paddingHorizontal: 5,
+        borderRadius: 9,
+        backgroundColor: '#E0F7F7',
+        alignItems: 'center',
+    },
+    segmentoCountActivo: { backgroundColor: 'rgba(255,255,255,0.3)' },
+    segmentoCountText: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: '#0F766E' },
+    segmentoCountTextActivo: { color: '#fff' },
+
+    // ── Tarjeta ──
+    cardCompletada: { opacity: 0.8 },
+    chipsRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+    xpChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: '#E0F7F7',
+        borderRadius: 999,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+    },
+    xpChipText: { fontSize: 11, fontWeight: '700', color: '#0F766E' },
+    chevron: { marginLeft: 'auto' },
+    descripcion: { fontSize: 13, color: '#475569', lineHeight: 19 },
+    detalleItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    detalleTexto: { flex: 1, fontSize: 12, color: '#334155' },
+    sinDetalles: { fontSize: 12, color: '#94A3B8', fontStyle: 'italic' },
 });

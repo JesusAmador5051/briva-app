@@ -11,14 +11,27 @@ export const CATEGORIA_LABEL: Record<Actividad['category'], string> = {
     other: 'Otro',
 };
 
-// ── ESTADO: cápsulas suaves (fondo pastel + texto apagado) ───────────────────
-export const STATUS_CONFIG: Record<Actividad['status'], { label: string; color: string; bg: string }> = {
-    completed:         { label: 'Completada', color: '#3F7D5B', bg: '#E8F5EE' },
-    in_progress:       { label: 'En curso',   color: '#5557C7', bg: '#EEF0FF' }, // indigo suave
-    overdue:           { label: 'Atrasada',   color: '#B4565A', bg: '#FCEDED' },
-    pending:           { label: 'Pendiente',  color: '#64748B', bg: '#F1F5F9' },
-    overdue_postponed: { label: 'Pospuesta',  color: '#A8742B', bg: '#FBF3E4' },
+// ── ESTADO: verde = completada, amarillo = pendiente, rojo = no realizada ────
+export const STATUS_CONFIG: Record<
+    Actividad['status'],
+    { label: string; color: string; bg: string; icon: string }
+> = {
+    completed:         { label: 'Completada', color: '#166534', bg: '#DCFCE7', icon: 'checkmark-circle' },
+    pending:           { label: 'Pendiente',  color: '#92400E', bg: '#FEF3C7', icon: 'time-outline' },
+    overdue:           { label: 'Atrasada',   color: '#B91C1C', bg: '#FEE2E2', icon: 'alert-circle' },
+    in_progress:       { label: 'En curso',   color: '#4338CA', bg: '#EEF0FF', icon: 'play-circle-outline' },
+    overdue_postponed: { label: 'Pospuesta',  color: '#475569', bg: '#E2E8F0', icon: 'pause-circle-outline' },
 };
+
+// Respaldo para cualquier estado que el backend mande y no esté en STATUS_CONFIG
+// (por ejemplo una actividad "no completada"). Evita el crash "Cannot read property 'bg' of undefined".
+const STATUS_RESPALDO = { label: 'No completada', color: '#B91C1C', bg: '#FEE2E2', icon: 'close-circle' };
+
+export const getStatusConfig = (
+    status: string
+): { label: string; color: string; bg: string; icon: string } =>
+    (STATUS_CONFIG as Record<string, { label: string; color: string; bg: string; icon: string }>)[status] ??
+    STATUS_RESPALDO;
 
 // ── PRIORIDAD: cápsula con escala de teal y banderitas (3 / 2 / 1) ───────────
 export const PRIORITY_PILL: Record<
@@ -42,36 +55,37 @@ export const PRIORITY_CONFIG: Record<
 
 export const VERIFICACION_LABEL: Record<Actividad['verificationMethod'], string> = {
     none:      'Ninguna',
-    photo:     'Fotografía',
+    photo:     'Foto',
     questions: 'Preguntas',
     both:      'Foto + Preguntas',
 };
 
-// Crear y Editar
+// Crear y Editar (las etiquetas salen de CATEGORIA_LABEL para que no se desfasen)
 export const CATEGORIAS = [
-    { value: 'academic', label: 'Académico', icon: 'book-outline' },
-{ value: 'health',   label: 'Salud',     icon: 'fitness-outline' },
-{ value: 'habits',    label: 'Hábito',    icon: 'repeat-outline' },
-{ value: 'work',     label: 'Trabajo',   icon: 'briefcase-outline' },
-{ value: 'productivity', label: 'Productividad', icon: 'flash-outline' },
-{ value: 'other',    label: 'Otro',      icon: 'grid-outline' }
+    { value: 'academic',     label: CATEGORIA_LABEL.academic,     icon: 'book-outline' },
+    { value: 'health',       label: CATEGORIA_LABEL.health,       icon: 'fitness-outline' },
+    { value: 'habits',       label: CATEGORIA_LABEL.habits,       icon: 'repeat-outline' },
+    { value: 'work',         label: CATEGORIA_LABEL.work,         icon: 'briefcase-outline' },
+    { value: 'productivity', label: CATEGORIA_LABEL.productivity, icon: 'flash-outline' },
+    { value: 'other',        label: CATEGORIA_LABEL.other,        icon: 'grid-outline' },
 ] as const;
 
+// PRIORIDAD: misma escala teal que PRIORITY_PILL (rojo/verde/amarillo quedan para el estado)
 export const PRIORIDADES = [
-    { value: 'high',   label: 'Alta',  color: '#EF4444' },
-    { value: 'medium', label: 'Media', color: '#F59E0B' },
-    { value: 'low',    label: 'Baja',  color: '#22C55E' },
+    { value: 'high',   label: 'Alta',  color: '#0F766E' },
+    { value: 'medium', label: 'Media', color: '#1FA9A6' },
+    { value: 'low',    label: 'Baja',  color: '#4BB5B0' },
 ] as const;
 
 export const TIMER_TYPES = [
-    { value: 'none',     label: 'Sin timer', icon: '🚫' },
-    { value: 'simple',   label: 'Simple',    icon: '⏱️' },
-    { value: 'pomodoro', label: 'Pomodoro',  icon: '🍅' },
+    { value: 'none',     label: 'Sin timer', icon: 'ban-outline' },
+    { value: 'simple',   label: 'Simple',    icon: 'stopwatch-outline' },
+    { value: 'pomodoro', label: 'Pomodoro',  icon: 'timer-outline' },
 ] as const;
 
 export const VERIFICACIONES = [
-    { value: 'none',      label: 'Ninguna'   },
-    { value: 'photo',     label: 'Foto'      },
-    { value: 'questions', label: 'Preguntas' },
-    { value: 'both',      label: 'Ambos'     },
+    { value: 'none',      label: VERIFICACION_LABEL.none      },
+    { value: 'photo',     label: VERIFICACION_LABEL.photo     },
+    { value: 'questions', label: VERIFICACION_LABEL.questions },
+    { value: 'both',      label: VERIFICACION_LABEL.both      },
 ] as const;

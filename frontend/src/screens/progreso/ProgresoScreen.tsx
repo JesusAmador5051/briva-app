@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 
 import { getGamificacionSummary, getHistorial, GamificacionSummary, HistorialEntry } from '../../api/gamificacion';
+import InfoTooltip from '../actividad/components/infotooltip';
 
 const DIAS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'HOY'];
 
@@ -30,6 +31,15 @@ const getNivel = (xp: number) => {
     ];
     const found = niveles.find(n => xp >= n.min && xp < n.max) ?? niveles[niveles.length - 1];
     return found;
+};
+
+// Textos en lenguaje natural para el panel
+const textoRacha = (dias: number) => (dias === 1 ? 'día seguido' : 'días seguidos');
+
+const textoNivel = (nivel: { nivel: number; max: number }, xp: number) => {
+    if (nivel.nivel === 7 && xp >= nivel.max) return 'Nivel máximo alcanzado';
+    const faltan = Math.max(0, nivel.max - xp);
+    return `Nivel ${nivel.nivel} · te faltan ${faltan} XP para el siguiente`;
 };
 
 const formatFecha = (iso: string) => {
@@ -122,7 +132,8 @@ export default function ProgresoScreen() {
             </View>
 
             {loading && <EstadoCargando />}
-            {!loading && !summary?.rewardsEnabled && <EstadoDesactivado />}
+            {!loading && error && !summary && <EstadoError onReintentar={() => cargarDatos()} />}
+            {!loading && summary && !summary.rewardsEnabled && <EstadoDesactivado />}
             {!loading && summary?.rewardsEnabled && (
                 <ScrollView
                     showsVerticalScrollIndicator={false}
@@ -135,15 +146,40 @@ export default function ProgresoScreen() {
                         />
                     }
                 >
+                    {error && (
+                        <View style={s.errorBanner}>
+                            <Ionicons name="cloud-offline-outline" size={16} color="#C85E02" />
+                            <Text style={s.errorBannerText}>
+                                No se pudo actualizar. Te mostramos tus últimos datos.
+                            </Text>
+                        </View>
+                    )}
+
                     <View style={s.statsRow}>
                         <View style={[s.statCard, s.statCardTeal]}>
-                            <Text style={s.statCardLabel}>Total XP</Text>
+                            <View style={s.statLabelRow}>
+                                <Text style={[s.statCardLabel, { marginBottom: 0 }]}>Puntos de experiencia</Text>
+                                <InfoTooltip
+                                    titulo="Puntos de experiencia (XP)"
+                                    descripcion="Son los puntos que ganas al completar actividades. Puedes sumar más si las verificas con foto, respondes las preguntas o usas Pomodoro."
+                                    size={16}
+                                />
+                            </View>
                             <Text style={s.statCardValor}>{summary?.xp ?? 0} XP</Text>
                         </View>
                         <View style={[s.statCard, s.statCardOrange]}>
-                            <Text style={[s.statCardLabel, { color: '#C85E02' }]}>Racha</Text>
+                            <View style={s.statLabelRow}>
+                                <Text style={[s.statCardLabel, { color: '#C85E02', marginBottom: 0 }]}>Racha actual</Text>
+                                <InfoTooltip
+                                    titulo="Racha"
+                                    descripcion="Los días seguidos en los que has cumplido con tus actividades. Si te atrasas, la racha puede reiniciarse."
+                                    color="#C85E02"
+                                    size={16}
+                                />
+                            </View>
                             <Text style={[s.statCardValor, { color: '#C85E02' }]}>
-                                {summary?.currentStreak ?? 0} DÍAS
+                                {summary?.currentStreak ?? 0}
+                                <Text style={s.statCardUnidad}> {textoRacha(summary?.currentStreak ?? 0)}</Text>
                             </Text>
                         </View>
                     </View>
@@ -153,9 +189,14 @@ export default function ProgresoScreen() {
                             <View style={s.nivelBarBg}>
                                 <View style={[s.nivelBarFill, { width: `${Math.min(progreso * 100, 100)}%` }]} />
                             </View>
-                            <Text style={s.nivelLabel}>
-                                Nivel {nivel.nivel}  ·  {summary?.xp} / {nivel.max}
-                            </Text>
+                            <View style={s.nivelLabelRow}>
+                                <Text style={s.nivelLabel}>{textoNivel(nivel, summary?.xp ?? 0)}</Text>
+                                <InfoTooltip
+                                    titulo="Niveles"
+                                    descripcion="Subes de nivel al acumular puntos de experiencia (XP). La barra muestra cuánto llevas hacia el siguiente nivel."
+                                    size={16}
+                                />
+                            </View>
                         </View>
                     )}
 
@@ -192,7 +233,7 @@ export default function ProgresoScreen() {
                             onPress={() => setTab('historial')}
                         >
                             <Text style={[s.tabText, tab === 'historial' && s.tabTextActivo]}>
-                                Historial XP
+                                Historial de puntos
                             </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -218,7 +259,25 @@ export default function ProgresoScreen() {
 // Sub-componentes 
 
 function EstadoCargando() {
-    return <View style={s.centered}><ActivityIndicator color="#1FA9A6" size="large" /></View>;
+    return (
+        <View style={s.centered}>
+            <ActivityIndicator color="#1FA9A6" size="large" />
+            <Text style={s.emptySub}>Cargando tu progreso…</Text>
+        </View>
+    );
+}
+
+function EstadoError({ onReintentar }: { onReintentar: () => void }) {
+    return (
+        <View style={s.centered}>
+            <Ionicons name="cloud-offline-outline" size={52} color="#ccc" />
+            <Text style={s.emptyTitle}>No pudimos cargar tu progreso</Text>
+            <Text style={s.emptySub}>Revisa tu conexión a internet e inténtalo de nuevo.</Text>
+            <TouchableOpacity style={s.retryBtn} onPress={onReintentar}>
+                <Text style={s.retryText}>Reintentar</Text>
+            </TouchableOpacity>
+        </View>
+    );
 }
 
 function EstadoDesactivado() {
@@ -246,7 +305,11 @@ function TabHistorial({ historial, historialTotal, loadingMore, cargarMas }: {
     return (
         <>
             {historial.length === 0
-                ? <View style={s.centered}><Text style={s.emptySub}>Aún no hay actividades completadas</Text></View>
+                ? <View style={s.centered}>
+                    <Ionicons name="trophy-outline" size={44} color="#ccc" />
+                    <Text style={s.emptyTitle}>Todavía no tienes puntos</Text>
+                    <Text style={s.emptySub}>Completa una actividad y aparecerá aquí con los puntos que ganaste.</Text>
+                </View>
                 : historial.map(item => <HistorialCard key={item.activityId} item={item} />)
             }
             {historial.length < historialTotal && (
@@ -266,7 +329,11 @@ function TabSemana({ historial }: { historial: HistorialEntry[] }) {
     return (
         <>
             {items.length === 0
-                ? <View style={[s.centered, { marginTop: 24 }]}><Text style={s.emptySub}>Sin actividades esta semana</Text></View>
+                ? <View style={[s.centered, { marginTop: 24 }]}>
+                    <Ionicons name="calendar-outline" size={40} color="#ccc" />
+                    <Text style={s.emptyTitle}>Sin actividades completadas esta semana</Text>
+                    <Text style={s.emptySub}>Cuando completes una, la verás aquí.</Text>
+                </View>
                 : items.map(item => <HistorialCard key={item.activityId} item={item} />)
             }
         </>
@@ -408,4 +475,19 @@ const s = StyleSheet.create({
 
     verMasBtn: { alignItems: 'center', paddingVertical: 14 },
     verMasText: { color: '#1FA9A6', fontWeight: '700', fontSize: 13 },
+
+    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
+    statCardUnidad: { fontSize: 12, fontWeight: '700' },
+    nivelLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    errorBanner: {
+        flexDirection: 'row', alignItems: 'center', gap: 8,
+        backgroundColor: '#FEF9E7', borderColor: '#F59E0B', borderWidth: 1,
+        borderRadius: 10, padding: 10, marginTop: 12,
+    },
+    errorBannerText: { flex: 1, fontSize: 12, color: '#92400E' },
+    retryBtn: {
+        marginTop: 4, borderWidth: 1.5, borderColor: '#1FA9A6',
+        borderRadius: 8, paddingHorizontal: 20, paddingVertical: 8,
+    },
+    retryText: { color: '#1FA9A6', fontWeight: '600' },
 });
