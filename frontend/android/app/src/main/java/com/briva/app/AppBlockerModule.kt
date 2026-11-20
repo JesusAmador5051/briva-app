@@ -72,6 +72,11 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun requiresOverlayPermission(promise: Promise) {
+        promise.resolve(false)
+    }
+
+    @ReactMethod
     fun canDrawOverlays(promise: Promise) {
         promise.resolve(Settings.canDrawOverlays(reactApplicationContext))
     }

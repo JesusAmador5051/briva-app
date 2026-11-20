@@ -10,6 +10,7 @@ export const useAppBlocker = () => {
     const [isAccessibilityEnabled, setIsAccessibilityEnabled] = useState(true);
     const [canDrawOverlays, setCanDrawOverlays] = useState(true);
     const [permisosCargados, setPermisosCargados] = useState(false);
+    const [requiresOverlayPermission, setRequiresOverlayPermission] = useState(true);
     const blockedApps = useConfigStore((state) => state.blockedApps);
 
     useEffect(() => {
@@ -29,10 +30,14 @@ export const useAppBlocker = () => {
     const checkPermissions = async (): Promise<{ accessibility: boolean; overlays: boolean } | null> => {
         try {
             if (!AppBlocker) return null;
+            const requiereSuperposicion = AppBlocker.requiresOverlayPermission
+                ? await AppBlocker.requiresOverlayPermission()
+                : true;
             const [accessibility, overlays] = await Promise.all([
                 AppBlocker.isAccessibilityEnabled(),
-                AppBlocker.canDrawOverlays(),
+                requiereSuperposicion ? AppBlocker.canDrawOverlays() : Promise.resolve(true),
             ]);
+            setRequiresOverlayPermission(requiereSuperposicion);
             setIsAccessibilityEnabled(accessibility);
             setCanDrawOverlays(overlays);
             return { accessibility, overlays };
@@ -84,6 +89,7 @@ export const useAppBlocker = () => {
 
     return {
         isAccessibilityEnabled,
+        requiresOverlayPermission,
         canDrawOverlays,
         permisosCargados,
         allPermissionsGranted,

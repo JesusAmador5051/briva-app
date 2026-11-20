@@ -8,10 +8,8 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -46,8 +44,7 @@ class AppBlockerService : AccessibilityService() {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
             notificationTimeout = 50
-            flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
-                    AccessibilityServiceInfo.DEFAULT
+            flags = AccessibilityServiceInfo.DEFAULT
         }
         serviceInfo = info
 
@@ -99,7 +96,6 @@ class AppBlockerService : AccessibilityService() {
     }
 
     private fun showOverlay(appName: String) {
-        if (!Settings.canDrawOverlays(this)) return
         if (overlayView != null) return
 
         val activeActivity = prefs.getString("activeActivityName", "") ?: ""
@@ -207,12 +203,7 @@ class AppBlockerService : AccessibilityService() {
             rightMargin = 72
         })
 
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
-        }
+        val type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -275,4 +266,4 @@ class AppBlockerService : AccessibilityService() {
             pm.getApplicationLabel(info).toString()
         } catch (e: Exception) { packageName }
     }
-} 
+}

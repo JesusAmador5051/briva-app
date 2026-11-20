@@ -30,6 +30,7 @@ interface Props {
 export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props) {
     const {
         isAccessibilityEnabled,
+        requiresOverlayPermission,
         canDrawOverlays,
         permisosCargados,
         openAccessibilitySettings,
@@ -77,8 +78,9 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
         accessibility: isAccessibilityEnabled,
         overlay: canDrawOverlays,
     };
-    const concedidos = Object.values(estado).filter(Boolean).length;
-    const completo = concedidos === 2;
+    const permisos: PermisoId[] = requiresOverlayPermission ? ['accessibility', 'overlay'] : ['accessibility'];
+    const concedidos = permisos.filter(id => estado[id]).length;
+    const completo = concedidos === permisos.length;
 
     if (completo && ocultarSiCompleto) return null;
 
@@ -96,14 +98,14 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
             <View style={s.banner}>
                 <Ionicons name="warning-outline" size={18} color="#C85E02" />
                 <View style={{ flex: 1 }}>
-                    <Text style={s.bannerTitulo}>Activa los permisos para bloquear apps ({concedidos}/2)</Text>
+                    <Text style={s.bannerTitulo}>Activa los permisos para bloquear apps ({concedidos}/{permisos.length})</Text>
                     <Text style={s.bannerDesc}>
-                        Sin los dos permisos el bloqueo NO funciona. Sigue estos pasos:
+                        Autoriza el acceso indicado para activar el bloqueo de apps.
                     </Text>
                 </View>
             </View>
 
-            {(['accessibility', 'overlay'] as PermisoId[]).map((id) => {
+            {permisos.map((id) => {
                 const ok = estado[id];
                 const info = INFO[id];
                 return (

@@ -94,17 +94,37 @@ const withAppBlockerManifest = (config) => {
         const app = manifest.manifest.application[0];
 
         const permissionsToAdd = [
-            'android.permission.QUERY_ALL_PACKAGES',
-            'android.permission.SYSTEM_ALERT_WINDOW',
-            'android.permission.PACKAGE_USAGE_STATS',
             'android.permission.RECEIVE_BOOT_COMPLETED',
             'android.permission.FOREGROUND_SERVICE',
             'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
-            'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
         ];
+        const removedPermissions = new Set([
+            'android.permission.QUERY_ALL_PACKAGES',
+            'android.permission.SYSTEM_ALERT_WINDOW',
+            'android.permission.PACKAGE_USAGE_STATS',
+            'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+        ]);
 
         if (!manifest.manifest['uses-permission']) {
             manifest.manifest['uses-permission'] = [];
+        }
+        manifest.manifest['uses-permission'] = manifest.manifest['uses-permission']
+            .filter(p => !removedPermissions.has(p.$['android:name']));
+        manifest.manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
+        for (const permission of removedPermissions) {
+            manifest.manifest['uses-permission'].push({
+                $: { 'android:name': permission, 'tools:node': 'remove' },
+            });
+        }
+        manifest.manifest.queries ??= [{}];
+        manifest.manifest.queries[0].intent ??= [];
+        const queries = manifest.manifest.queries[0].intent;
+        if (!queries.some(intent => intent.category?.some(category =>
+            category.$['android:name'] === 'android.intent.category.LAUNCHER'))) {
+            queries.push({
+                action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }],
+                category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }],
+            });
         }
 
         for (const permission of permissionsToAdd) {

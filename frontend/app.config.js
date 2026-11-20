@@ -18,6 +18,12 @@ export default {
       supportsTablet: true,
     },
     android: {
+      blockedPermissions: [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+      ],
       adaptiveIcon: {
         foregroundImage: "./assets/icono.png",
         backgroundColor: "#ffffff",
