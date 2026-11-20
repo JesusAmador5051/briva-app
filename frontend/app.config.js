@@ -19,6 +19,7 @@ export default {
     },
     android: {
       blockedPermissions: [
+        "android.permission.RECORD_AUDIO",
         "android.permission.QUERY_ALL_PACKAGES",
         "android.permission.PACKAGE_USAGE_STATS",
         "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",

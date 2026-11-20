@@ -82,7 +82,8 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
     const permisos: PermisoId[] = requiresOverlayPermission ? ['accessibility', 'overlay'] : ['accessibility'];
     const concedidos = permisos.filter(id => estado[id]).length;
     const completo = concedidos === permisos.length;
-    const mostrarPermisos = ajustesRevisados || isAccessibilityEnabled || Platform.OS !== 'android' || Number(Platform.Version) < 33;
+    const requiereRevision = Platform.OS === 'android' && Number(Platform.Version) >= 33;
+    const mostrarPermisos = ajustesRevisados || isAccessibilityEnabled || !requiereRevision;
 
     if (completo && ocultarSiCompleto) return null;
 
@@ -107,9 +108,20 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
                 </View>
             </View>
 
-            {!mostrarPermisos && (
-                <View style={s.paso}>
+            {requiereRevision && (
+                <View style={[s.paso, mostrarPermisos && s.pasoOk]}>
                     <Text style={s.pasoTitulo}>1. Revisar ajustes restringidos</Text>
+                    {mostrarPermisos ? (
+                        <>
+                            <Text style={s.pasoPara}>{isAccessibilityEnabled
+                                ? 'Accesibilidad está activa.'
+                                : 'Revisión confirmada por ti. Comprueba Accesibilidad en el siguiente paso.'}</Text>
+                            <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openSettings()}>
+                                <Text style={s.btnVolver}>Abrir ficha de Briva</Text>
+                            </TouchableOpacity>
+                        </>
+                    ) : (
+                    <>
                     <Text style={s.pasoPara}>
                         Android puede restringir Accesibilidad en apps instaladas desde un archivo APK.
                         Este acceso permite a Briva detectar las apps que elegiste bloquear.
@@ -129,6 +141,8 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
                         <Text style={s.btnAbrirText}>Ya revisé, continuar</Text>
                     </TouchableOpacity>
                     <Text style={s.tip}>La revisión se confirma manualmente. Briva comprobará los permisos en los siguientes pasos.</Text>
+                    </>
+                    )}
                 </View>
             )}
             {mostrarPermisos && permisos.map((id) => {

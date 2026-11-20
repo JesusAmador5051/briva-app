@@ -1,6 +1,7 @@
 package com.briva.app
 
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -57,13 +58,9 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
                 android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ) ?: ""
 
-            val packageName = reactApplicationContext.packageName
-            val serviceName = "$packageName/${packageName}.AppBlockerService"
+            val service = ComponentName(reactApplicationContext, AppBlockerService::class.java)
             val isEnabled = enabledServices.split(":")
-                .any { it.trim().equals(serviceName, ignoreCase = true) }
-
-            android.util.Log.d("AppBlocker", "Servicios activos: $enabledServices")
-            android.util.Log.d("AppBlocker", "Buscando: $serviceName → $isEnabled")
+                .any { ComponentName.unflattenFromString(it.trim()) == service }
 
             promise.resolve(isEnabled)
         } catch (e: Exception) {

@@ -100,6 +100,7 @@ const withAppBlockerManifest = (config) => {
             'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
         ];
         const removedPermissions = new Set([
+            'android.permission.RECORD_AUDIO',
             'android.permission.QUERY_ALL_PACKAGES',
             'android.permission.PACKAGE_USAGE_STATS',
             'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
