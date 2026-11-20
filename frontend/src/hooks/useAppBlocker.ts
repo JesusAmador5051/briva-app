@@ -11,6 +11,7 @@ export const useAppBlocker = () => {
     const [canDrawOverlays, setCanDrawOverlays] = useState(true);
     const [permisosCargados, setPermisosCargados] = useState(false);
     const [requiresOverlayPermission, setRequiresOverlayPermission] = useState(true);
+    const [blockingPermissionMode, setBlockingPermissionMode] = useState<'accessibility' | 'usage'>('accessibility');
     const blockedApps = useConfigStore((state) => state.blockedApps);
 
     useEffect(() => {
@@ -30,16 +31,21 @@ export const useAppBlocker = () => {
     const checkPermissions = async (): Promise<{ accessibility: boolean; overlays: boolean } | null> => {
         try {
             if (!AppBlocker) return null;
+            const mode = AppBlocker.getBlockingPermissionMode
+                ? await AppBlocker.getBlockingPermissionMode()
+                : 'accessibility';
+            setBlockingPermissionMode(mode);
             const requiereSuperposicion = AppBlocker.requiresOverlayPermission
                 ? await AppBlocker.requiresOverlayPermission()
                 : true;
             const [accessibility, overlays] = await Promise.all([
-                AppBlocker.isAccessibilityEnabled(),
+                mode === 'usage' ? AppBlocker.isUsageAccessGranted() : AppBlocker.isAccessibilityEnabled(),
                 requiereSuperposicion ? AppBlocker.canDrawOverlays() : Promise.resolve(true),
             ]);
             setRequiresOverlayPermission(requiereSuperposicion);
             setIsAccessibilityEnabled(accessibility);
             setCanDrawOverlays(overlays);
+            if (mode === 'usage' && accessibility && overlays) await AppBlocker.ensureMonitoring();
             return { accessibility, overlays };
         } catch (e) {
             console.warn('Error verificando permisos:', e);
@@ -50,7 +56,8 @@ export const useAppBlocker = () => {
     };
 
     const openAccessibilitySettings = async () => {
-        await AppBlocker.openAccessibilitySettings();
+        if (blockingPermissionMode === 'usage') await AppBlocker.openUsageAccessSettings();
+        else await AppBlocker.openAccessibilitySettings();
     };
 
     const openOverlaySettings = async () => {
@@ -90,6 +97,7 @@ export const useAppBlocker = () => {
     return {
         isAccessibilityEnabled,
         requiresOverlayPermission,
+        blockingPermissionMode,
         canDrawOverlays,
         permisosCargados,
         allPermissionsGranted,

@@ -32,12 +32,15 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
     const {
         isAccessibilityEnabled,
         requiresOverlayPermission,
+        blockingPermissionMode,
         canDrawOverlays,
         permisosCargados,
         openAccessibilitySettings,
         openOverlaySettings,
         checkPermissions,
     } = useAppBlocker();
+    const modoPermiso = useRef(blockingPermissionMode);
+    modoPermiso.current = blockingPermissionMode;
 
     // Qué permiso fue a configurar el usuario (para verificarlo al regresar)
     const esperando = useRef<PermisoId | null>(null);
@@ -53,7 +56,9 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
 
             const concedido = intento === 'accessibility' ? res.accessibility : res.overlays;
             if (!concedido) {
-                Alert.alert('Permiso pendiente', INFO[intento].faltaMsg, [
+                Alert.alert('Permiso pendiente', intento === 'accessibility' && modoPermiso.current === 'usage'
+                    ? 'Activa el acceso de uso de BRIVA para detectar las apps seleccionadas.'
+                    : INFO[intento].faltaMsg, [
                     { text: 'Ahora no', style: 'cancel' },
                     { text: 'Abrir de nuevo', onPress: () => abrir(intento) },
                 ]);
@@ -82,7 +87,17 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
     const permisos: PermisoId[] = requiresOverlayPermission ? ['accessibility', 'overlay'] : ['accessibility'];
     const concedidos = permisos.filter(id => estado[id]).length;
     const completo = concedidos === permisos.length;
-    const requiereRevision = Platform.OS === 'android' && Number(Platform.Version) >= 33;
+    const usaAccesoDeUso = blockingPermissionMode === 'usage';
+    const requiereRevision = !usaAccesoDeUso && Platform.OS === 'android' && Number(Platform.Version) >= 33;
+    const informacion: typeof INFO = usaAccesoDeUso ? {
+        accessibility: {
+            titulo: '1. Acceso de uso',
+            para: 'Permite detectar qué app abres para aplicar el bloqueo que elegiste. Briva consulta los eventos recientes de uso en el teléfono.',
+            ruta: 'Busca BRIVA en Acceso de uso y activa «Permitir acceso de uso».',
+            faltaMsg: 'Activa el acceso de uso de BRIVA para detectar las apps seleccionadas.',
+        },
+        overlay: { ...INFO.overlay, titulo: '2. Mostrar encima de otras apps' },
+    } : INFO;
     const mostrarPermisos = ajustesRevisados || isAccessibilityEnabled || !requiereRevision;
 
     if (completo && ocultarSiCompleto) return null;
@@ -147,7 +162,7 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
             )}
             {mostrarPermisos && permisos.map((id) => {
                 const ok = estado[id];
-                const info = INFO[id];
+                const info = informacion[id];
                 return (
                     <View key={id} style={[s.paso, ok && s.pasoOk]}>
                         <View style={s.pasoTop}>
@@ -178,7 +193,7 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
                 );
             })}
 
-            {!isAccessibilityEnabled && (
+            {!usaAccesoDeUso && !isAccessibilityEnabled && (
                 <View>
                 <Text style={s.tip}>
                     Tip: si el interruptor aparece en gris, ve a Ajustes &gt; Apps &gt; BRIVA, toca ⋮ y elige

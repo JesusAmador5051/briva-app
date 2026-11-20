@@ -23,19 +23,28 @@ class BlockingForegroundService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val CHANNEL_ID = "briva_blocking_channel"
     private val NOTIFICATION_ID = 1001
+    private lateinit var monitor: UsageBlockingMonitor
 
     // Watchdog: cada 15s recalcula si hay actividad activa.
     private val watchdogRunnable = object : Runnable {
         override fun run() {
             BlockingScheduler.updateBlockingState(applicationContext)
-            handler.postDelayed(this, 15_000)
+            try {
+                val enabled = getSharedPreferences("AppBlocker", MODE_PRIVATE).getBoolean("blockingEnabled", false)
+                if (enabled) monitor.update() else monitor.clear()
+            } catch (error: Exception) {
+                android.util.Log.e("AppBlocker", "No se pudo comprobar el bloqueo", error)
+                monitor.clear()
+            }
+            handler.postDelayed(this, 1_000)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        monitor = UsageBlockingMonitor(this)
         createNotificationChannel()
-        goForeground()
+        if (!goForeground()) return
         isRunning = true
         handler.post(watchdogRunnable)
         android.util.Log.d("AppBlocker", "BlockingForegroundService iniciado")
@@ -45,7 +54,7 @@ class BlockingForegroundService : Service() {
         // IMPORTANTE: Android exige llamar startForeground() cada vez que alguien
         // ejecuta startForegroundService(), no solo en onCreate. Si no, crashea con
         // ForegroundServiceDidNotStartInTimeException.
-        goForeground()
+        if (!goForeground()) return START_NOT_STICKY
         return START_STICKY
     }
 
@@ -53,24 +62,27 @@ class BlockingForegroundService : Service() {
         super.onDestroy()
         isRunning = false
         handler.removeCallbacks(watchdogRunnable)
+        monitor.clear()
         android.util.Log.d("AppBlocker", "BlockingForegroundService destruido")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun goForeground() {
+    private fun goForeground(): Boolean {
         try {
-            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } else {
                 0
             }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
+            return true
         } catch (e: Exception) {
             // Si el sistema no permite el foreground (ej. restricciones de Android 12+),
             // nos detenemos en lugar de dejar que la app crashee.
             android.util.Log.e("AppBlocker", "No se pudo iniciar foreground: ${e.message}")
             stopSelf()
+            return false
         }
     }
 
@@ -114,6 +126,8 @@ class BlockingForegroundService : Service() {
         var isRunning = false
 
         fun start(context: Context) {
+            if (!UsageBlockingMonitor.hasUsageAccess(context) ||
+                !android.provider.Settings.canDrawOverlays(context)) return
             // Si ya está corriendo no lo relanzamos: cada relanzamiento es una
             // oportunidad de que Android espere un startForeground() a tiempo.
             if (isRunning) return

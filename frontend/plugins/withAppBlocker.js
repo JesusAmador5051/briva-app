@@ -94,15 +94,16 @@ const withAppBlockerManifest = (config) => {
         const app = manifest.manifest.application[0];
 
         const permissionsToAdd = [
+            'android.permission.PACKAGE_USAGE_STATS',
             'android.permission.SYSTEM_ALERT_WINDOW',
             'android.permission.RECEIVE_BOOT_COMPLETED',
             'android.permission.FOREGROUND_SERVICE',
-            'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+            'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
         ];
         const removedPermissions = new Set([
+            'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
             'android.permission.RECORD_AUDIO',
             'android.permission.QUERY_ALL_PACKAGES',
-            'android.permission.PACKAGE_USAGE_STATS',
             'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
         ]);
 
@@ -159,50 +160,22 @@ const withAppBlockerManifest = (config) => {
         }
 
         if (!app.service) app.service = [];
-        const accessibilityServiceExists = app.service.some(
-            (s) => s.$['android:name'] === '.AppBlockerService'
-        );
-        if (!accessibilityServiceExists) {
-            app.service.push({
+        app.service = app.service.filter(service =>
+            !['.AppBlockerService', '.BlockingForegroundService'].includes(service.$['android:name']));
+        app.service.push({
+            $: {
+                'android:name': '.BlockingForegroundService',
+                'android:exported': 'false',
+                'android:foregroundServiceType': 'specialUse',
+                'android:stopWithTask': 'false',
+            },
+            property: [{
                 $: {
-                    'android:name': '.AppBlockerService',
-                    'android:exported': 'true',
-                    'android:label': 'BRIVA - Bloqueo de Apps',
-                    'android:permission': 'android.permission.BIND_ACCESSIBILITY_SERVICE',
-                    'android:stopWithTask': 'false',
+                    'android:name': 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE',
+                    'android:value': 'User-authorized monitoring of selected apps during scheduled focus sessions',
                 },
-                'intent-filter': [
-                    {
-                        action: [
-                            { $: { 'android:name': 'android.accessibilityservice.AccessibilityService' } },
-                        ],
-                    },
-                ],
-                'meta-data': [
-                    {
-                        $: {
-                            'android:name': 'android.accessibilityservice',
-                            'android:resource': '@xml/accessibility_service_config',
-                        },
-                    },
-                ],
-            });
-        }
-
-        const foregroundServiceExists = app.service.some(
-            (s) => s.$['android:name'] === '.BlockingForegroundService'
-        );
-        if (!foregroundServiceExists) {
-            app.service.push({
-                $: {
-                    'android:name': '.BlockingForegroundService',
-                    'android:exported': 'false',
-                    'android:foregroundServiceType': 'dataSync',
-                    'android:stopWithTask': 'false',
-                },
-            });
-        }
-
+            }],
+        });
         if (!app.receiver) app.receiver = [];
         const bootReceiverExists = app.receiver.some(
             (r) => r.$['android:name'] === '.BootReceiver'

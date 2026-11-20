@@ -6,7 +6,7 @@ on:
       profile:
         description: 'Perfil de EAS build (definido en eas.json)'
         required: true
-        default: 'development'
+        default: 'preview'
         type: choice
         options:
           - development
@@ -51,9 +51,25 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}
 
+      - name: Verify APK permissions
+        run: |
+          APK="../briva-${{ inputs.profile }}.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          "$AAPT" dump permissions "$APK" | tee ../briva-permissions.txt
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > ../briva-manifest.txt
+          if grep -q 'android.permission.BIND_ACCESSIBILITY_SERVICE' ../briva-manifest.txt; then
+            echo "Unexpected Accessibility service in test APK"
+            exit 1
+          fi
+          grep -q 'android.permission.PACKAGE_USAGE_STATS' ../briva-permissions.txt
+          grep -q 'android.permission.SYSTEM_ALERT_WINDOW' ../briva-permissions.txt
+
       - name: Upload APK as artifact
         uses: actions/upload-artifact@v4
         with:
           name: briva-${{ inputs.profile }}
-          path: briva-${{ inputs.profile }}.apk
+          path: |
+            briva-${{ inputs.profile }}.apk
+            briva-permissions.txt
+            briva-manifest.txt
           retention-days: 14

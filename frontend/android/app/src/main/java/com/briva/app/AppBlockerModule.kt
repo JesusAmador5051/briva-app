@@ -1,7 +1,6 @@
 package com.briva.app
 
 import android.content.Context
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -51,21 +50,42 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun isAccessibilityEnabled(promise: Promise) {
+    fun getBlockingPermissionMode(promise: Promise) {
+        promise.resolve("usage")
+    }
+
+    @ReactMethod
+    fun isUsageAccessGranted(promise: Promise) {
+        promise.resolve(UsageBlockingMonitor.hasUsageAccess(reactApplicationContext))
+    }
+
+    @ReactMethod
+    fun openUsageAccessSettings(promise: Promise) {
         try {
-            val enabledServices = android.provider.Settings.Secure.getString(
-                reactApplicationContext.contentResolver,
-                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            ) ?: ""
-
-            val service = ComponentName(reactApplicationContext, AppBlockerService::class.java)
-            val isEnabled = enabledServices.split(":")
-                .any { ComponentName.unflattenFromString(it.trim()) == service }
-
-            promise.resolve(isEnabled)
-        } catch (e: Exception) {
-            promise.resolve(false)
+            val intent = Intent(
+                Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                Uri.parse("package:" + reactApplicationContext.packageName)
+            ).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+            if (intent.resolveActivity(reactApplicationContext.packageManager) != null) {
+                reactApplicationContext.startActivity(intent)
+            } else {
+                reactApplicationContext.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                })
+            }
+            promise.resolve(true)
+        } catch (error: Exception) {
+            promise.reject("SETTINGS_ERROR", error.message)
         }
+    }
+
+    @ReactMethod
+    fun ensureMonitoring(promise: Promise) {
+        if (UsageBlockingMonitor.hasUsageAccess(reactApplicationContext) &&
+            Settings.canDrawOverlays(reactApplicationContext)) {
+            BlockingForegroundService.start(reactApplicationContext)
+        }
+        promise.resolve(true)
     }
 
     @ReactMethod
@@ -79,31 +99,15 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun openAccessibilitySettings(promise: Promise) {
-        try {
-            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            reactApplicationContext.startActivity(intent)
-            promise.resolve(true)
-        } catch (e: Exception) {
-            promise.reject("ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
     fun openOverlaySettings(promise: Promise) {
         try {
-            val intent = Intent(
+            reactApplicationContext.startActivity(Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:${reactApplicationContext.packageName}")
-            ).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            reactApplicationContext.startActivity(intent)
+                Uri.parse("package:" + reactApplicationContext.packageName)
+            ).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK })
             promise.resolve(true)
-        } catch (e: Exception) {
-            promise.reject("ERROR", e.message)
+        } catch (error: Exception) {
+            promise.reject("SETTINGS_ERROR", error.message)
         }
     }
 
