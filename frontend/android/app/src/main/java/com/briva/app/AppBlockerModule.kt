@@ -73,7 +73,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun requiresOverlayPermission(promise: Promise) {
-        promise.resolve(false)
+        promise.resolve(true)
     }
 
     @ReactMethod

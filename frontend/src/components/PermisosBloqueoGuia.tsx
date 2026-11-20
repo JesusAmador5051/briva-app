@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Alert, AppState } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, AppState, Linking, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppBlocker } from '../hooks/useAppBlocker';
 
@@ -7,14 +7,14 @@ type PermisoId = 'accessibility' | 'overlay';
 
 const INFO: Record<PermisoId, { titulo: string; para: string; ruta: string; faltaMsg: string }> = {
     accessibility: {
-        titulo: '1. Servicio de Accesibilidad',
+        titulo: '2. Servicio de Accesibilidad',
         para: 'Permite a BRIVA detectar cuándo abres una app bloqueada.',
         ruta: 'Se abrirá Ajustes > Accesibilidad. Busca «BRIVA - Bloqueo de Apps» (puede estar en "Apps instaladas" o "Servicios descargados") y actívalo.',
         faltaMsg:
             'No se activó la Accesibilidad de BRIVA. Entra a Ajustes > Accesibilidad, busca «BRIVA - Bloqueo de Apps» y actívalo. Sin esto el bloqueo no funcionará.',
     },
     overlay: {
-        titulo: '2. Mostrar encima de otras apps',
+        titulo: '3. Mostrar encima de otras apps',
         para: 'Permite mostrar la pantalla de bloqueo sobre la app que intentas abrir.',
         ruta: 'Se abrirá la pantalla de BRIVA. Activa «Permitir mostrar sobre otras apps».',
         faltaMsg:
@@ -28,6 +28,7 @@ interface Props {
 }
 
 export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props) {
+    const [ajustesRevisados, setAjustesRevisados] = useState(false);
     const {
         isAccessibilityEnabled,
         requiresOverlayPermission,
@@ -81,6 +82,7 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
     const permisos: PermisoId[] = requiresOverlayPermission ? ['accessibility', 'overlay'] : ['accessibility'];
     const concedidos = permisos.filter(id => estado[id]).length;
     const completo = concedidos === permisos.length;
+    const mostrarPermisos = ajustesRevisados || isAccessibilityEnabled || Platform.OS !== 'android' || Number(Platform.Version) < 33;
 
     if (completo && ocultarSiCompleto) return null;
 
@@ -98,14 +100,38 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
             <View style={s.banner}>
                 <Ionicons name="warning-outline" size={18} color="#C85E02" />
                 <View style={{ flex: 1 }}>
-                    <Text style={s.bannerTitulo}>Activa los permisos para bloquear apps ({concedidos}/{permisos.length})</Text>
+                    <Text style={s.bannerTitulo}>Configura el bloqueo de apps</Text>
                     <Text style={s.bannerDesc}>
                         Autoriza el acceso indicado para activar el bloqueo de apps.
                     </Text>
                 </View>
             </View>
 
-            {permisos.map((id) => {
+            {!mostrarPermisos && (
+                <View style={s.paso}>
+                    <Text style={s.pasoTitulo}>1. Revisar ajustes restringidos</Text>
+                    <Text style={s.pasoPara}>
+                        Android puede restringir Accesibilidad en apps instaladas desde un archivo APK.
+                        Este acceso permite a Briva detectar las apps que elegiste bloquear.
+                    </Text>
+                    <Text style={s.pasoRuta}>
+                        Abre la ficha de Briva, toca ⋮ y busca «Permitir ajustes restringidos».
+                        Si aparece, revisa el aviso de Android y autorízalo si confías en Briva.
+                        Si la opción no aparece, continúa y comprueba Accesibilidad.
+                    </Text>
+                    <TouchableOpacity style={s.btnAbrir} accessibilityRole="button"
+                        onPress={() => Linking.openSettings().catch(() =>
+                            Alert.alert('Abre Ajustes', 'Ve a Ajustes > Apps > BRIVA para revisar los ajustes restringidos.'))}>
+                        <Ionicons name="settings-outline" size={16} color="#fff" />
+                        <Text style={s.btnAbrirText}>Abrir ficha de Briva</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={s.btnAbrir} accessibilityRole="button" onPress={() => setAjustesRevisados(true)}>
+                        <Text style={s.btnAbrirText}>Ya revisé, continuar</Text>
+                    </TouchableOpacity>
+                    <Text style={s.tip}>La revisión se confirma manualmente. Briva comprobará los permisos en los siguientes pasos.</Text>
+                </View>
+            )}
+            {mostrarPermisos && permisos.map((id) => {
                 const ok = estado[id];
                 const info = INFO[id];
                 return (
@@ -139,16 +165,22 @@ export default function PermisosBloqueoGuia({ ocultarSiCompleto = false }: Props
             })}
 
             {!isAccessibilityEnabled && (
+                <View>
                 <Text style={s.tip}>
                     Tip: si el interruptor aparece en gris, ve a Ajustes &gt; Apps &gt; BRIVA, toca ⋮ y elige
                     «Permitir ajustes restringidos»; luego vuelve a intentarlo.
                 </Text>
+                {mostrarPermisos && <TouchableOpacity accessibilityRole="button" onPress={() => setAjustesRevisados(false)}>
+                    <Text style={s.btnVolver}>Volver a revisar ajustes restringidos</Text>
+                </TouchableOpacity>}
+                </View>
             )}
         </View>
     );
 }
 
 const s = StyleSheet.create({
+    btnVolver: { color: '#0F766E', fontWeight: '700', paddingVertical: 12 },
     wrapper: { gap: 10, marginBottom: 16 },
     banner: {
         flexDirection: 'row', alignItems: 'center', gap: 12,

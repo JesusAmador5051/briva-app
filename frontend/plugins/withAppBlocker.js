@@ -94,13 +94,13 @@ const withAppBlockerManifest = (config) => {
         const app = manifest.manifest.application[0];
 
         const permissionsToAdd = [
+            'android.permission.SYSTEM_ALERT_WINDOW',
             'android.permission.RECEIVE_BOOT_COMPLETED',
             'android.permission.FOREGROUND_SERVICE',
             'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
         ];
         const removedPermissions = new Set([
             'android.permission.QUERY_ALL_PACKAGES',
-            'android.permission.SYSTEM_ALERT_WINDOW',
             'android.permission.PACKAGE_USAGE_STATS',
             'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
         ]);

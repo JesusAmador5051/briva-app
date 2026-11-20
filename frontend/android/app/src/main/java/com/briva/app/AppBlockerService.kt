@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -96,6 +97,7 @@ class AppBlockerService : AccessibilityService() {
     }
 
     private fun showOverlay(appName: String) {
+        if (!Settings.canDrawOverlays(this)) return
         if (overlayView != null) return
 
         val activeActivity = prefs.getString("activeActivityName", "") ?: ""
@@ -203,7 +205,7 @@ class AppBlockerService : AccessibilityService() {
             rightMargin = 72
         })
 
-        val type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
